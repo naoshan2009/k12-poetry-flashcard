@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>全学段古诗文记诵卡</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    (function(){
+      var t=localStorage.getItem('k12_theme');
+      if(t==='dark'||(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)){
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- 加载状态 -->
+  <div class="loading" id="loadingScreen">
+    <div class="loading-spinner"></div>
+    <p style="margin-top:12px;font-size:12px">正在加载诗文数据...</p>
+  </div>
+
+  <!-- Top bar -->
+  <div class="top-bar" style="display:none" id="topBar">
+    <div class="title">全学段古诗文记诵卡 <span id="poemCount">0篇</span></div>
+    <button class="icon-btn" onclick="toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
+    <button class="icon-btn" onclick="document.getElementById('csvInput').click()" title="导入CSV" aria-label="导入CSV">📥</button>
+    <button class="icon-btn" onclick="showHelp()" title="快捷键帮助" aria-label="帮助">❓</button>
+    <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色模式" aria-label="切换深色模式">🌙</button>
+  </div>
+
+  <!-- Filter summary + collapsible panel -->
+  <div class="filter-summary" id="filterSummary">
+    <span class="filter-summary-text" id="filterSummaryText"><b>学段</b> 全部 · <b>体裁</b> 全部 · <b>朝代</b> 全部</span>
+    <button class="filter-summary-toggle" onclick="toggleFilterPanel()" id="filterToggle">筛选</button>
+  </div>
+  <div class="filter-panel" id="filterPanel">
+    <div class="filter-panel-label">学段</div>
+    <div class="filter-tags" id="stageTags">
+      <button class="filter-tag on" data-type="stage" data-v="all">全部</button>
+      <button class="filter-tag" data-type="stage" data-v="primary">小学</button>
+      <button class="filter-tag" data-type="stage" data-v="junior">初中</button>
+      <button class="filter-tag" data-type="stage" data-v="senior">高中</button>
+    </div>
+    <div class="filter-panel-label">体裁</div>
+    <div class="filter-tags" id="genreTags">
+      <button class="filter-tag on" data-type="genre" data-v="all">全部</button>
+      <button class="filter-tag" data-type="genre" data-v="wujue">五绝</button>
+      <button class="filter-tag" data-type="genre" data-v="qijue">七绝</button>
+      <button class="filter-tag" data-type="genre" data-v="wulu">五律</button>
+      <button class="filter-tag" data-type="genre" data-v="qilu">七律</button>
+      <button class="filter-tag" data-type="genre" data-v="wugu">五古</button>
+      <button class="filter-tag" data-type="genre" data-v="qigu">七古</button>
+      <button class="filter-tag" data-type="genre" data-v="yuefu">乐府</button>
+      <button class="filter-tag" data-type="genre" data-v="xing">行</button>
+      <button class="filter-tag" data-type="genre" data-v="ge">歌</button>
+      <button class="filter-tag" data-type="genre" data-v="ci">词</button>
+      <button class="filter-tag" data-type="genre" data-v="qu">曲</button>
+      <button class="filter-tag" data-type="genre" data-v="guwen">文</button>
+    </div>
+    <div class="filter-panel-label">朝代</div>
+    <div class="filter-tags" id="dynastyTags">
+      <button class="filter-tag on" data-type="dynasty" data-v="all">全部</button>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap" style="display:none" id="progressWrap">
+    <div class="progress-info">
+      <span class="remain"><span id="remainText">0</span> / <span id="totalText">0</span></span>
+      <span id="percentText">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="stats">
+      <span><span class="dot dot-again"></span> <span id="cntAgain">0</span></span>
+      <span><span class="dot dot-hard"></span> <span id="cntHard">0</span></span>
+      <span><span class="dot dot-good"></span> <span id="cntGood">0</span></span>
+      <span><span class="dot dot-easy"></span> <span id="cntEasy">0</span></span>
+    </div>
+  </div>
+
+  <!-- Resume bar -->
+  <div class="resume-bar" id="resumeBar">
+    <span>📖 有上次的学习进度</span>
+    <div class="resume-actions">
+      <button class="resume-yes" onclick="resumeProgress()">继续</button>
+      <button class="resume-no" onclick="clearAndStart()">重新开始</button>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="search-wrap" id="searchWrap">
+    <input class="search-input" id="searchInput" placeholder="搜索诗题或作者..." onkeydown="if(event.key==='Enter')doSearch()">
+  </div>
+
+  <!-- Card area -->
+  <div class="card-area" id="cardArea">
+    <div class="card-container" id="cardContainer" onclick="flipCard()">
+      <div class="card-inner" id="cardInner">
+        <div class="card-face card-front" id="cardFront">
+          <div class="border-frame"></div>
+          <div class="seal" id="sealText">诗</div>
+          <div class="badge-group">
+            <span class="badge" id="stageBadge">小学</span>
+            <span class="badge" id="dynastyBadge">唐</span>
+          </div>
+          <div class="poem-title" id="poemTitle">标题</div>
+          <div class="poem-author" id="poemAuthor">作者</div>
+          <div class="poem-dynasty" id="poemDynasty"></div>
+          <div class="poem-genre-label" id="poemGenreLabel"></div>
+          <div class="tap-hint">点击翻转</div>
+        </div>
+        <div class="card-face card-back" id="cardBack">
+          <div class="card-back-top">
+            <span class="card-back-title" id="backTitle">标题</span>
+            <span class="card-back-author" id="backAuthor">作者</span>
+          </div>
+          <div class="poem-text" id="poemText">全文</div>
+          <div class="annotation-wrapper" id="annotationWrapper"></div>
+          <div class="fav-bar"><button class="fav-btn" id="favBtn">☆ 收藏</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-msg" id="emptyMsg">
+    <div style="font-size:40px;margin-bottom:12px">📭</div>
+    <div>当前筛选条件下没有诗文</div>
+    <button class="util-btn" style="margin-top:12px" onclick="resetAllFilters()">重置筛选</button>
+  </div>
+
+  <!-- Welcome -->
+  <div class="welcome" id="welcome" style="display:none">
+    <div class="welcome-icon">📜</div>
+    <h2>全学段古诗文记诵卡</h2>
+    <p>新课标 1~12 年级 古诗文共 <b id="welcomeCount">--</b></p>
+    <p>先秦 · 汉 · 魏晋 · 唐 · 宋 · 元 · 明 · 清</p>
+    <button class="btn-start" onclick="startLearning()">开始学习</button>
+    <button class="btn-import-csv" onclick="document.getElementById('csvInput').click()">导入自定义 CSV</button>
+    <input type="file" class="csv-input" id="csvInput" accept=".csv" onchange="if(this.files[0])importCSV(this.files[0]);this.value=''">
+  </div>
+
+  <!-- Completion -->
+  <div class="complete-screen" id="completeScreen">
+    <h2>🎉 完成！</h2>
+    <p style="color:var(--ink-muted);font-size:13px;margin-bottom:8px">本轮学习统计</p>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="num" id="finalAgain">0</div><div class="label">生疏</div></div>
+      <div class="stat-card"><div class="num" id="finalHard">0</div><div class="label">困难</div></div>
+      <div class="stat-card"><div class="num" id="finalGood">0</div><div class="label">熟悉</div></div>
+      <div class="stat-card"><div class="num" id="finalEasy">0</div><div class="label">掌握</div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="util-btn" onclick="startLearning()">再来一轮</button>
+      <button class="util-btn" onclick="resetAllFilters();startLearning()">切换筛选</button>
+    </div>
+  </div>
+
+  <!-- Help modal -->
+  <div class="modal-overlay" id="helpModal" onclick="if(event.target===this)hideHelp()">
+    <div class="modal">
+      <h3>⌨️ 快捷键</h3>
+      <ul class="shortcut-list">
+        <li><span>翻转卡片</span><span class="key-badge">Space</span></li>
+        <li><span>生疏 (Again)</span><span class="key-badge">1</span></li>
+        <li><span>困难 (Hard)</span><span class="key-badge">2</span></li>
+        <li><span>熟悉 (Good)</span><span class="key-badge">3</span></li>
+        <li><span>掌握 (Easy)</span><span class="key-badge">4</span></li>
+        <li><span>朗读</span><span class="key-badge">R</span></li>
+        <li><span>搜索</span><span class="key-badge">Ctrl+F</span></li>
+      </ul>
+      <h3>📖 SRS学习法</h3>
+      <p><strong>生疏</strong>：完全不记得 → 马上再复习</p>
+      <p><strong>困难</strong>：有点印象 → 稍后复习</p>
+      <p><strong>熟悉</strong>：基本记得 → 排到队尾</p>
+      <p><strong>掌握</strong>：完全记住 → 本轮移除</p>
+      <button class="modal-close" onclick="hideHelp()">知道了</button>
+    </div>
+  </div>
+
+  <!-- Speech button overlay -->
+  <div class="btn-area" id="btnArea">
+    <div class="btn-row" id="srsButtons">
+      <button class="btn-again" onclick="rateCard('again')" id="btnAgain" aria-label="生疏">生疏 (1)</button>
+      <button class="btn-hard" onclick="rateCard('hard')" id="btnHard" aria-label="困难">困难 (2)</button>
+      <button class="btn-good" onclick="rateCard('good')" id="btnGood" aria-label="熟悉">熟悉 (3)</button>
+      <button class="btn-easy" onclick="rateCard('easy')" id="btnEasy" aria-label="掌握">掌握 (4)</button>
+    </div>
+    <div class="util-row">
+      <button class="util-btn" id="speakBtn" onclick="speakCurrent()" aria-label="朗读">🔊 朗读 (R)</button>
+      <button class="util-btn" onclick="flipCard()" aria-label="翻转卡片">🔄 翻转 (Space)</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- JavaScript模块 -->
+<script src="js/constants.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/srs.js"></script>
+<script src="js/poems.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
