@@ -16,5 +16,9 @@ const SEAL_MAP = {
   ge:'歌', ci:'词', qu:'曲', guwen:'文'
 };
 
-// DOM查询快捷方式
 const $ = id => document.getElementById(id);
+
+const setTxt = (id, val) => { const el = $(id); if (el) el.textContent = val; };
+const setHTML = (id, val) => { const el = $(id); if (el) el.innerHTML = val; };
+const show = id => { const el = $(id); if (el) el.style.display = 'flex'; };
+const hide = id => { const el = $(id); if (el) el.style.display = 'none'; };

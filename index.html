@@ -20,7 +20,7 @@
 <body>
 <div class="app" id="app">
   <!-- 加载状态 -->
-  <div class="loading" id="loadingScreen">
+  <div class="loading" id="loadingScreen" aria-live="polite">
     <div class="loading-spinner"></div>
     <p style="margin-top:12px;font-size:12px">正在加载诗文数据...</p>
   </div>
@@ -28,8 +28,14 @@
   <!-- Top bar -->
   <div class="top-bar" style="display:none" id="topBar">
     <div class="title">全学段古诗文记诵卡 <span id="poemCount">0篇</span></div>
+    <button class="icon-btn mode-btn" id="favModeBtn" onclick="App.toggleFavMode()" title="仅收藏" aria-label="仅收藏">☆</button>
+    <button class="icon-btn mode-btn" id="mistakeModeBtn" onclick="App.toggleMistakeMode()" title="错题本" aria-label="错题本">📝</button>
+    <button class="icon-btn mode-btn" id="reciteModeBtn" onclick="App.toggleReciteMode()" title="背诵模式" aria-label="背诵模式">📖</button>
+    <button class="icon-btn mode-btn" id="randomModeBtn" onclick="App.toggleRandomMode()" title="随机打乱" aria-label="随机打乱">🔀</button>
+    <span class="bar-sep">|</span>
     <button class="icon-btn" onclick="toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
-    <button class="icon-btn" onclick="document.getElementById('csvInput').click()" title="导入CSV" aria-label="导入CSV">📥</button>
+    <button class="icon-btn" onclick="showStats()" title="学习统计" aria-label="学习统计">📊</button>
+    <span class="bar-sep">|</span>
     <button class="icon-btn" onclick="showHelp()" title="快捷键帮助" aria-label="帮助">❓</button>
     <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色模式" aria-label="切换深色模式">🌙</button>
   </div>
@@ -39,33 +45,43 @@
     <span class="filter-summary-text" id="filterSummaryText"><b>学段</b> 全部 · <b>体裁</b> 全部 · <b>朝代</b> 全部</span>
     <button class="filter-summary-toggle" onclick="toggleFilterPanel()" id="filterToggle">筛选</button>
   </div>
+
   <div class="filter-panel" id="filterPanel">
-    <div class="filter-panel-label">学段</div>
-    <div class="filter-tags" id="stageTags">
-      <button class="filter-tag on" data-type="stage" data-v="all">全部</button>
-      <button class="filter-tag" data-type="stage" data-v="primary">小学</button>
-      <button class="filter-tag" data-type="stage" data-v="junior">初中</button>
-      <button class="filter-tag" data-type="stage" data-v="senior">高中</button>
+    <div class="filter-panel-label" id="stageLabel">学段</div>
+    <div class="filter-tags" id="stageTags" role="radiogroup" aria-labelledby="stageLabel">
+      <button class="filter-tag on" data-type="stage" data-v="all" role="radio" aria-checked="true">全部</button>
+      <button class="filter-tag" data-type="stage" data-v="primary" role="radio" aria-checked="false">小学</button>
+      <button class="filter-tag" data-type="stage" data-v="junior" role="radio" aria-checked="false">初中</button>
+      <button class="filter-tag" data-type="stage" data-v="senior" role="radio" aria-checked="false">高中</button>
     </div>
-    <div class="filter-panel-label">体裁</div>
-    <div class="filter-tags" id="genreTags">
-      <button class="filter-tag on" data-type="genre" data-v="all">全部</button>
-      <button class="filter-tag" data-type="genre" data-v="wujue">五绝</button>
-      <button class="filter-tag" data-type="genre" data-v="qijue">七绝</button>
-      <button class="filter-tag" data-type="genre" data-v="wulu">五律</button>
-      <button class="filter-tag" data-type="genre" data-v="qilu">七律</button>
-      <button class="filter-tag" data-type="genre" data-v="wugu">五古</button>
-      <button class="filter-tag" data-type="genre" data-v="qigu">七古</button>
-      <button class="filter-tag" data-type="genre" data-v="yuefu">乐府</button>
-      <button class="filter-tag" data-type="genre" data-v="xing">行</button>
-      <button class="filter-tag" data-type="genre" data-v="ge">歌</button>
-      <button class="filter-tag" data-type="genre" data-v="ci">词</button>
-      <button class="filter-tag" data-type="genre" data-v="qu">曲</button>
-      <button class="filter-tag" data-type="genre" data-v="guwen">文</button>
+    <div class="filter-panel-label" id="genreLabel">体裁</div>
+    <div class="filter-tags" id="genreTags" role="radiogroup" aria-labelledby="genreLabel">
+      <button class="filter-tag on" data-type="genre" data-v="all" role="radio" aria-checked="true">全部</button>
+      <button class="filter-tag" data-type="genre" data-v="wujue" role="radio" aria-checked="false">五绝</button>
+      <button class="filter-tag" data-type="genre" data-v="qijue" role="radio" aria-checked="false">七绝</button>
+      <button class="filter-tag" data-type="genre" data-v="wulu" role="radio" aria-checked="false">五律</button>
+      <button class="filter-tag" data-type="genre" data-v="qilu" role="radio" aria-checked="false">七律</button>
+      <button class="filter-tag" data-type="genre" data-v="wugu" role="radio" aria-checked="false">五古</button>
+      <button class="filter-tag" data-type="genre" data-v="qigu" role="radio" aria-checked="false">七古</button>
+      <button class="filter-tag" data-type="genre" data-v="yuefu" role="radio" aria-checked="false">乐府</button>
+      <button class="filter-tag" data-type="genre" data-v="xing" role="radio" aria-checked="false">行</button>
+      <button class="filter-tag" data-type="genre" data-v="ge" role="radio" aria-checked="false">歌</button>
+      <button class="filter-tag" data-type="genre" data-v="ci" role="radio" aria-checked="false">词</button>
+      <button class="filter-tag" data-type="genre" data-v="qu" role="radio" aria-checked="false">曲</button>
+      <button class="filter-tag" data-type="genre" data-v="guwen" role="radio" aria-checked="false">文</button>
     </div>
-    <div class="filter-panel-label">朝代</div>
-    <div class="filter-tags" id="dynastyTags">
-      <button class="filter-tag on" data-type="dynasty" data-v="all">全部</button>
+    <div class="filter-panel-label" id="dynastyLabel">朝代</div>
+    <div class="filter-tags" id="dynastyTags" role="radiogroup" aria-labelledby="dynastyLabel">
+      <button class="filter-tag on" data-type="dynasty" data-v="all" role="radio" aria-checked="true">全部</button>
+    </div>
+    <div class="dynasty-timeline" id="dynastyTimeline">
+      <div class="timeline-labels" id="timelineLabels"></div>
+      <div class="timeline-track">
+        <div class="timeline-range" id="timelineRange"></div>
+        <input type="range" class="timeline-input" id="timelineStart" min="0" max="11" value="0" step="1">
+        <input type="range" class="timeline-input" id="timelineEnd" min="0" max="11" value="11" step="1">
+      </div>
+      <div class="timeline-hint" id="timelineHint">拖动选择朝代范围</div>
     </div>
   </div>
 
@@ -95,12 +111,15 @@
 
   <!-- Search -->
   <div class="search-wrap" id="searchWrap">
-    <input class="search-input" id="searchInput" placeholder="搜索诗题或作者..." onkeydown="if(event.key==='Enter')doSearch()">
+    <div class="search-inner">
+      <input class="search-input" id="searchInput" placeholder="搜索诗题或作者..." oninput="UI.updateSearchClear()" aria-label="搜索诗题或作者">
+      <button class="search-clear" id="searchClear" onclick="clearSearch()" title="清除搜索" aria-label="清除搜索">✕</button>
+    </div>
   </div>
 
   <!-- Card area -->
   <div class="card-area" id="cardArea">
-    <div class="card-container" id="cardContainer" onclick="flipCard()">
+    <div class="card-container" id="cardContainer" onclick="flipCard(event)" role="button" tabindex="0" aria-label="诗文卡片，按空格键翻转">
       <div class="card-inner" id="cardInner">
         <div class="card-face card-front" id="cardFront">
           <div class="border-frame"></div>
@@ -120,12 +139,16 @@
             <span class="card-back-title" id="backTitle">标题</span>
             <span class="card-back-author" id="backAuthor">作者</span>
           </div>
-          <div class="poem-text" id="poemText">全文</div>
-          <div class="annotation-wrapper" id="annotationWrapper"></div>
-          <div class="fav-bar"><button class="fav-btn" id="favBtn">☆ 收藏</button></div>
+          <div class="poem-scroll"><div class="poem-text" id="poemText">全文</div></div>
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Annotation panel (outside card) -->
+  <div class="annotation-outer" id="annotationOuter" style="display:none">
+    <div class="annotation-wrapper" id="annotationWrapper"></div>
+    <div class="fav-bar"><button class="fav-btn" id="favBtn">☆ 收藏</button></div>
   </div>
 
   <!-- Empty state -->
@@ -156,6 +179,7 @@
       <div class="stat-card"><div class="num" id="finalGood">0</div><div class="label">熟悉</div></div>
       <div class="stat-card"><div class="num" id="finalEasy">0</div><div class="label">掌握</div></div>
     </div>
+    <div class="study-time">用时 <span id="studyTime">0秒</span></div>
     <div style="display:flex;gap:8px;margin-top:12px">
       <button class="util-btn" onclick="startLearning()">再来一轮</button>
       <button class="util-btn" onclick="resetAllFilters();startLearning()">切换筛选</button>
@@ -164,10 +188,12 @@
 
   <!-- Help modal -->
   <div class="modal-overlay" id="helpModal" onclick="if(event.target===this)hideHelp()">
-    <div class="modal">
-      <h3>⌨️ 快捷键</h3>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <h3 id="helpTitle">⌨️ 快捷键</h3>
       <ul class="shortcut-list">
         <li><span>翻转卡片</span><span class="key-badge">Space</span></li>
+        <li><span>上一首</span><span class="key-badge">←</span></li>
+        <li><span>下一首</span><span class="key-badge">→</span></li>
         <li><span>生疏 (Again)</span><span class="key-badge">1</span></li>
         <li><span>困难 (Hard)</span><span class="key-badge">2</span></li>
         <li><span>熟悉 (Good)</span><span class="key-badge">3</span></li>
@@ -175,12 +201,31 @@
         <li><span>朗读</span><span class="key-badge">R</span></li>
         <li><span>搜索</span><span class="key-badge">Ctrl+F</span></li>
       </ul>
+      <h3>📱 触摸手势</h3>
+      <p>左滑/右滑：上一首/下一首</p>
+      <p>上滑/下滑：翻转卡片</p>
       <h3>📖 SRS学习法</h3>
       <p><strong>生疏</strong>：完全不记得 → 马上再复习</p>
       <p><strong>困难</strong>：有点印象 → 稍后复习</p>
       <p><strong>熟悉</strong>：基本记得 → 排到队尾</p>
       <p><strong>掌握</strong>：完全记住 → 本轮移除</p>
       <button class="modal-close" onclick="hideHelp()">知道了</button>
+    </div>
+  </div>
+
+  <!-- Stats modal -->
+  <div class="modal-overlay" id="statsModal" onclick="if(event.target===this)hideStats()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <h3 id="statsTitle">📊 学习统计</h3>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="num" id="statsTotalTime">0</div><div class="label">累计时长</div></div>
+        <div class="stat-card"><div class="num" id="statsSessions">0</div><div class="label">学习次数</div></div>
+        <div class="stat-card"><div class="num" id="statsMastered">0</div><div class="label">已掌握</div></div>
+        <div class="stat-card"><div class="num" id="statsReviewed">0</div><div class="label">已复习</div></div>
+      </div>
+      <h3 style="margin-top:12px;font-size:13px">📉 薄弱诗文</h3>
+      <div id="weakPoemsList" class="weak-list"></div>
+      <button class="modal-close" onclick="hideStats()">关闭</button>
     </div>
   </div>
 
@@ -194,11 +239,12 @@
     </div>
     <div class="util-row">
       <button class="util-btn" id="speakBtn" onclick="speakCurrent()" aria-label="朗读">🔊 朗读 (R)</button>
-      <button class="util-btn" onclick="flipCard()" aria-label="翻转卡片">🔄 翻转 (Space)</button>
+      <button class="util-btn" onclick="flipCard(event)" aria-label="翻转卡片">🔄 翻转 (Space)</button>
     </div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="cardAnnouncer" aria-live="assertive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)"></div>
 
 <!-- JavaScript模块 -->
 <script src="js/constants.js"></script>

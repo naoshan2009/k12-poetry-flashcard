@@ -47,27 +47,23 @@ const Speech = {
     return t;
   },
 
-  // 开始/暂停/继续朗读
   speak(text) {
     if (!window.speechSynthesis) return;
 
-    // 暂停中 → 继续
     if (this.state === 2) {
       window.speechSynthesis.resume();
       this.state = 1;
-      this.btn.textContent = '⏸ 暂停';
+      if (this.btn) this.btn.textContent = '⏸ 暂停';
       return;
     }
 
-    // 朗读中 → 暂停
     if (this.state === 1) {
       window.speechSynthesis.pause();
       this.state = 2;
-      this.btn.textContent = '▶ 继续';
+      if (this.btn) this.btn.textContent = '▶ 继续';
       return;
     }
 
-    // 空闲 → 开始朗读
     window.speechSynthesis.cancel();
     const processedText = this.preprocessText(text);
     const utterance = new SpeechSynthesisUtterance(processedText);
@@ -81,20 +77,19 @@ const Speech = {
 
     utterance.onend = utterance.onerror = () => {
       this.state = 0;
-      this.btn.textContent = '🔊 朗读 (R)';
+      if (this.btn) this.btn.textContent = '🔊 朗读 (R)';
     };
 
     this.state = 1;
-    this.btn.textContent = '⏸ 暂停';
+    if (this.btn) this.btn.textContent = '⏸ 暂停';
     window.speechSynthesis.speak(utterance);
   },
 
-  // 停止朗读
   stop() {
     if (this.state) {
       window.speechSynthesis.cancel();
       this.state = 0;
-      this.btn.textContent = '🔊 朗读 (R)';
+      if (this.btn) this.btn.textContent = '🔊 朗读 (R)';
     }
   }
 };

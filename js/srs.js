@@ -97,18 +97,18 @@ const SRS = {
     return Date.now() >= state.nextReview;
   },
 
-  // 队列重排策略
-  // 基于SRS状态对诗文进行排序
+  // 队列重排策略 — 批量读取SRS状态，避免重复查询
   sortQueueBySRS(queue) {
     const now = Date.now();
+    const states = loadSRSStates();
 
-    // 分为三组：需要立即复习、可以稍后复习、已掌握
-    const immediate = []; // 间隔为0的
-    const overdue = [];   // 过期的
-    const fresh = [];     // 未过期的
+    const immediate = [];
+    const overdue = [];
+    const fresh = [];
 
     for (const poem of queue) {
-      const state = getPoemSRSState(poem);
+      const key = `${poem.t}|${poem.a}`;
+      const state = states[key] || { interval: 0, repetitions: 0, easeFactor: 2.5, nextReview: 0 };
       if (state.interval === 0) {
         immediate.push(poem);
       } else if (now >= state.nextReview) {
@@ -118,11 +118,12 @@ const SRS = {
       }
     }
 
-    // 按过期时间排序（越早过期越靠前）
     overdue.sort((a, b) => {
-      const stateA = getPoemSRSState(a);
-      const stateB = getPoemSRSState(b);
-      return stateA.nextReview - stateB.nextReview;
+      const keyA = `${a.t}|${a.a}`;
+      const keyB = `${b.t}|${b.a}`;
+      const sA = states[keyA] || { nextReview: 0 };
+      const sB = states[keyB] || { nextReview: 0 };
+      return sA.nextReview - sB.nextReview;
     });
 
     return [...immediate, ...overdue, ...fresh];
@@ -130,7 +131,7 @@ const SRS = {
 
   // 更新诗文的SRS状态并重新排序队列
   processRating(queue, currentIndex, quality) {
-    if (currentIndex >= queue.length) return queue;
+    if (!queue.length || currentIndex >= queue.length) return queue;
 
     const poem = queue[currentIndex];
     const currentState = getPoemSRSState(poem);

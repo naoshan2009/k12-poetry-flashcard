@@ -24,79 +24,91 @@ const UI = {
 
   applyTheme() {
     document.documentElement.classList.toggle('dark', this.isDark);
-    const btn = $('themeToggle');
-    if (btn) btn.textContent = this.isDark ? '☀️' : '🌙';
+    setTxt('themeToggle', this.isDark ? '☀️' : '🌙');
   },
 
-  // Toast提示
   toastTimer: null,
 
   showToast(msg) {
     const t = $('toast');
+    if (!t) return;
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
   },
 
-  // 筛选面板
   filterPanelOpen: false,
+  _filterAutoTimer: null,
 
   toggleFilterPanel() {
     this.filterPanelOpen = !this.filterPanelOpen;
-    $('filterPanel').classList.toggle('on', this.filterPanelOpen);
-    $('filterToggle').textContent = this.filterPanelOpen ? '收起 ▲' : '筛选 ▲';
+    const panel = $('filterPanel');
+    const toggle = $('filterToggle');
+    if (panel) panel.classList.toggle('on', this.filterPanelOpen);
+    if (toggle) {
+      toggle.classList.toggle('on', this.filterPanelOpen);
+      toggle.textContent = this.filterPanelOpen ? '收起' : '筛选';
+    }
+    clearTimeout(this._filterAutoTimer);
+    if (this.filterPanelOpen) {
+      this._filterAutoTimer = setTimeout(() => this.toggleFilterPanel(), 10000);
+    }
   },
 
-  // 更新筛选摘要
   updateFilterSummary(filters) {
-    $('filterSummaryText').innerHTML =
-      `<b>学段</b> ${STAGE_LABELS[filters.stage] || filters.stage}` +
-      ` · <b>体裁</b> ${GENRE_LABELS[filters.genre] || filters.genre}` +
-      ` · <b>朝代</b> ${filters.dynasty === ALL ? '全部' : filters.dynasty}`;
+    const parts = [
+      `<b>学段</b> ${STAGE_LABELS[filters.stage] || filters.stage}`,
+      `<b>体裁</b> ${GENRE_LABELS[filters.genre] || filters.genre}`,
+      `<b>朝代</b> ${filters.dynasty === ALL ? '全部' : filters.dynasty}`
+    ];
+    if (App.favMode) parts.push('<b>收藏</b> 仅收藏');
+    if (App.mistakeMode) parts.push('<b>错题</b> ' + App.mistakes.size + '篇');
+    setHTML('filterSummaryText', parts.join(' · '));
   },
 
-  // 设置筛选标签状态
   setFilterTagState(type, value) {
     document.querySelectorAll(`[data-type="${type}"]`).forEach(b => {
-      b.classList.toggle('on', b.dataset.v === value);
+      const isActive = b.dataset.v === value;
+      b.classList.toggle('on', isActive);
+      b.setAttribute('aria-checked', String(isActive));
     });
   },
 
-  // 显示/隐藏元素
-  showElement(id) {
-    const el = $(id);
-    if (el) el.style.display = 'flex';
-  },
+  showElement(id) { show(id); },
+  hideElement(id) { hide(id); },
 
-  hideElement(id) {
-    const el = $(id);
-    if (el) el.style.display = 'none';
-  },
-
-  // 更新进度条
   updateProgress(currentIndex, total, stats) {
     const remaining = total - currentIndex;
     const pct = total > 0 ? Math.round(currentIndex / total * 100) : 0;
-    $('remainText').textContent = remaining;
-    $('totalText').textContent = total;
-    $('percentText').textContent = `${pct}%`;
-    $('progressFill').style.width = `${pct}%`;
-    $('cntAgain').textContent = stats.again;
-    $('cntHard').textContent = stats.hard;
-    $('cntGood').textContent = stats.good;
-    $('cntEasy').textContent = stats.easy;
+
+    setTxt('remainText', remaining);
+    setTxt('totalText', total);
+    setTxt('percentText', `${pct}%`);
+    setTxt('cntAgain', stats.again);
+    setTxt('cntHard', stats.hard);
+    setTxt('cntGood', stats.good);
+    setTxt('cntEasy', stats.easy);
+
+    const fill = $('progressFill');
+    if (fill) fill.style.width = `${pct}%`;
   },
 
-  // 显示完成页
-  showComplete(stats) {
+  showComplete(stats, elapsed) {
     this.hideElement('cardArea');
     this.hideElement('btnArea');
-    $('completeScreen').classList.add('show');
-    $('finalAgain').textContent = stats.again;
-    $('finalHard').textContent = stats.hard;
-    $('finalGood').textContent = stats.good;
-    $('finalEasy').textContent = stats.easy;
+
+    const cs = $('completeScreen');
+    if (cs) cs.classList.add('show');
+
+    setTxt('finalAgain', stats.again);
+    setTxt('finalHard', stats.hard);
+    setTxt('finalGood', stats.good);
+    setTxt('finalEasy', stats.easy);
+
+    const mins = Math.floor(elapsed / 60);
+    const secs = elapsed % 60;
+    setTxt('studyTime', mins > 0 ? `${mins}分${secs}秒` : `${secs}秒`);
   },
 
   // 隐藏完成页
@@ -104,27 +116,87 @@ const UI = {
     $('completeScreen').classList.remove('show');
   },
 
-  // 搜索面板
   searchVisible: false,
 
   toggleSearch() {
     this.searchVisible = !this.searchVisible;
-    $('searchWrap').classList.toggle('show', this.searchVisible);
-    if (this.searchVisible) $('searchInput').focus();
+    const sw = $('searchWrap');
+    if (sw) sw.classList.toggle('show', this.searchVisible);
+
+    const si = $('searchInput');
+    if (this.searchVisible) {
+      if (si) si.focus();
+    } else {
+      if (si) si.value = '';
+      App.searchQuery = '';
+    }
   },
 
-  // 帮助弹窗
+  _searchDebounceTimer: null,
+
+  updateSearchClear() {
+    const btn = $('searchClear');
+    const si = $('searchInput');
+    if (btn) btn.classList.toggle('visible', !!si.value);
+    clearTimeout(this._searchDebounceTimer);
+    this._searchDebounceTimer = setTimeout(() => App.doSearch(), 300);
+  },
+
+  _prevFocus: null,
+
   showHelp() {
-    $('helpModal').classList.add('show');
+    this._prevFocus = document.activeElement;
+    const modal = $('helpModal');
+    if (modal) {
+      modal.classList.add('show');
+      const closeBtn = modal.querySelector('.modal-close');
+      if (closeBtn) closeBtn.focus();
+    }
+    this._trapFocus('helpModal');
   },
 
   hideHelp() {
-    $('helpModal').classList.remove('show');
+    const modal = $('helpModal');
+    if (modal) modal.classList.remove('show');
+    this._removeFocusTrap('helpModal');
+    if (this._prevFocus) {
+      this._prevFocus.focus();
+      this._prevFocus = null;
+    }
   },
 
-  // 更新收藏按钮状态
+  _trapFocus(modalId) {
+    const overlay = $(modalId);
+    if (!overlay) return;
+
+    overlay._focusHandler = (e) => {
+      if (e.key !== 'Tab') return;
+      const focusable = overlay.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    overlay.addEventListener('keydown', overlay._focusHandler);
+  },
+
+  _removeFocusTrap(modalId) {
+    const overlay = $(modalId);
+    if (overlay && overlay._focusHandler) {
+      overlay.removeEventListener('keydown', overlay._focusHandler);
+      overlay._focusHandler = null;
+    }
+  },
+
   updateFavBtn(poem, isFav) {
     const btn = $('favBtn');
+    if (!btn) return;
     if (isFav) {
       btn.classList.add('starred');
       btn.textContent = '⭐ 已收藏';
@@ -134,30 +206,37 @@ const UI = {
     }
   },
 
-  // 初始化朝代筛选标签
   initDynastyFilters(allPoems) {
-    const dyns = [...new Set(allPoems.map(p => p.d))].sort();
     const container = $('dynastyTags');
-    container.innerHTML = `<button class="filter-tag on" data-type="dynasty" data-v="${ALL}">全部</button>`;
+    if (!container) return;
+
+    const dyns = [...new Set(allPoems.map(p => p.d))].sort();
+    container.innerHTML = `<button class="filter-tag on" data-type="dynasty" data-v="${ALL}" role="radio" aria-checked="true">全部</button>`;
+
     dyns.forEach(d => {
       const btn = document.createElement('button');
       btn.className = 'filter-tag';
       btn.dataset.type = 'dynasty';
       btn.dataset.v = d;
       btn.textContent = d;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', 'false');
       container.appendChild(btn);
     });
   },
 
   // 渲染注释（支持JSON和HTML两种格式）
   renderAnnotation(poem) {
-    // 优先使用JSON格式
-    if (poem.annotations) {
-      return this.renderJsonAnnotation(poem.annotations);
-    }
-    // 回退到HTML格式
+    // 优先使用有实际内容的HTML格式
     if (poem.ann) {
       return poem.ann.replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    }
+    // 回退到JSON格式（仅当有实际数据时）
+    if (poem.annotations && (
+      (poem.annotations.pronunciation && poem.annotations.pronunciation.length > 0) ||
+      poem.annotations.reading
+    )) {
+      return this.renderJsonAnnotation(poem.annotations);
     }
     return '';
   },
@@ -178,11 +257,6 @@ const UI = {
         html += `</div>`;
       });
       html += `</div>`;
-    } else {
-      html += `<div class="ann-section">`;
-      html += `<div class="ann-section-title">📝 审音标注</div>`;
-      html += `<div style="color:var(--ink-muted);font-size:11px">无特殊读音标注</div>`;
-      html += `</div>`;
     }
 
     // 朗读提示
@@ -201,12 +275,8 @@ const UI = {
         html += `<div class="langdu-text">${annotations.reading.text}</div>`;
       }
       if (annotations.reading.notes) {
-        html += `<div class="langdu-note">${annotations.reading.notes}</div>`;
+        html += `<div class="ann-explain">${annotations.reading.notes}</div>`;
       }
-      html += `</div>`;
-    } else {
-      html += `<div class="ann-section">`;
-      html += `<div class="ann-section-title">🎤 朗读提示</div>`;
       html += `</div>`;
     }
 
