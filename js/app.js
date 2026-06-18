@@ -13,6 +13,7 @@ const App = {
   mistakeMode: false,
   reciteMode: false,
   mistakes: new Set(),
+  _isReciting: false,
 
   async init() {
     UI.loadTheme();
@@ -156,13 +157,14 @@ const App = {
 
     pt.innerHTML = '<div class="recite-body">' + hintHtml +
       '<div class="recite-actions">' +
+      '<button class="recite-reveal-btn" id="reciteStartBtn" onclick="App.startRecite()">🎙 开始背诵</button>' +
       '<button class="recite-reveal-btn" onclick="App.revealAllLines()">揭示全部</button>' +
       '</div></div>';
     pt.scrollTop = 0;
 
     pt.onclick = (e) => {
       const line = e.target.closest('.recite-line');
-      if (line) line.classList.toggle('revealed');
+      if (line && !this._isReciting) line.classList.toggle('revealed');
     };
   },
 
@@ -182,6 +184,89 @@ const App = {
   revealAllLines() {
     const pt = $('poemText');
     if (pt) pt.querySelectorAll('.recite-line').forEach(l => l.classList.add('revealed'));
+  },
+
+  startRecite() {
+    if (this._isReciting) {
+      this.stopRecite();
+      return;
+    }
+    const p = this.poems[this.currentIndex];
+    const original = p.c;
+    const btn = $('reciteStartBtn');
+
+    const ok = Speech.startReciteRecognition(({ final, interim, done }) => {
+      const pt = $('poemText');
+      if (!pt) return;
+
+      if (done) {
+        this._isReciting = false;
+        if (btn) btn.textContent = '🎙 开始背诵';
+        const result = Speech.compareRecite(original, final);
+        this._showReciteResult(result);
+        return;
+      }
+
+      if (interim) {
+        const lines = pt.querySelectorAll('.recite-line');
+        const norm = (t) => Speech.normalizeForCompare(t);
+        const origChars = norm(original).split('');
+        const recogNorm = norm(final + interim);
+        let matchCount = 0;
+        for (let i = 0; i < Math.min(origChars.length, recogNorm.length); i++) {
+          if (origChars[i] === recogNorm[i]) matchCount++;
+        }
+        const progress = origChars.length > 0 ? matchCount / origChars.length : 0;
+        const revealCount = Math.floor(progress * lines.length);
+        lines.forEach((line, idx) => {
+          if (idx < revealCount) line.classList.add('revealed');
+        });
+      }
+    });
+
+    if (ok) {
+      this._isReciting = true;
+      if (btn) btn.textContent = '⏹ 停止背诵';
+    }
+  },
+
+  stopRecite() {
+    this._isReciting = false;
+    Speech.stopReciteRecognition();
+    const btn = $('reciteStartBtn');
+    if (btn) btn.textContent = '🎙 开始背诵';
+  },
+
+  _showReciteResult(result) {
+    const pt = $('poemText');
+    if (!pt) return;
+
+    const p = this.poems[this.currentIndex];
+    const origChars = p.c.replace(/[\s\n]+/g, '').split('');
+
+    let html = '<div class="recite-result">';
+    html += '<div class="recite-score">得分: <b>' + result.score + '%</b> (' + result.correct + '/' + result.total + ')</div>';
+    html += '<div class="recite-detail">';
+    result.details.forEach(d => {
+      const cls = d.match ? 'correct' : 'wrong';
+      html += '<span class="recite-char-result ' + cls + '">' + d.char + '</span>';
+    });
+    html += '</div>';
+    html += '<div class="recite-actions">';
+    html += '<button class="recite-reveal-btn" onclick="App.revealAllLines()">揭示全部</button>';
+    html += '<button class="recite-reveal-btn" onclick="App.resetRecite()">重新背诵</button>';
+    html += '</div></div>';
+
+    pt.innerHTML = html;
+    pt.scrollTop = 0;
+  },
+
+  resetRecite() {
+    const pt = $('poemText');
+    if (pt && pt.dataset.reciteSaved) {
+      pt.innerHTML = pt.dataset.reciteSaved;
+      this.showReciteOverlay();
+    }
   },
 
   applyFilters() {

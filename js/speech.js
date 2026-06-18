@@ -6,6 +6,9 @@ const Speech = {
   _lines: [],
   _lineIdx: 0,
   _highlightTimer: null,
+  _recognition: null,
+  _isRecognizing: false,
+  _reciteCallback: null,
 
   init() {
     this.btn = $('speakBtn');
@@ -151,5 +154,119 @@ const Speech = {
       this._clearHighlight();
       if (this.btn) this.btn.textContent = '🔊 朗读 (R)';
     }
+  },
+
+  startReciteRecognition(callback) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      UI.showToast('当前浏览器不支持语音识别');
+      return false;
+    }
+    this.stop();
+    this._recognition = new SpeechRecognition();
+    this._recognition.lang = 'zh-CN';
+    this._recognition.continuous = true;
+    this._recognition.interimResults = true;
+    this._recognition.maxAlternatives = 1;
+
+    let finalTranscript = '';
+    let interimTranscript = '';
+
+    this._recognition.onresult = (event) => {
+      interimTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const t = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += t;
+        } else {
+          interimTranscript = t;
+        }
+      }
+      if (this._reciteCallback) {
+        this._reciteCallback({ final: finalTranscript, interim: interimTranscript });
+      }
+    };
+
+    this._recognition.onerror = (event) => {
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        UI.showToast('语音识别出错: ' + event.error);
+      }
+      this._isRecognizing = false;
+    };
+
+    this._recognition.onend = () => {
+      this._isRecognizing = false;
+      if (this._reciteCallback) {
+        this._reciteCallback({ final: finalTranscript, interim: '', done: true });
+      }
+    };
+
+    this._reciteCallback = callback;
+    this._recognition.start();
+    this._isRecognizing = true;
+    return true;
+  },
+
+  stopReciteRecognition() {
+    if (this._recognition && this._isRecognizing) {
+      this._recognition.stop();
+      this._isRecognizing = false;
+    }
+    this._reciteCallback = null;
+  },
+
+  normalizeForCompare(text) {
+    return text
+      .replace(/[\s\u3000]+/g, '')
+      .replace(/[，。！？、；：""''《》——…\u2026]/g, '')
+      .replace(/[,.!?;:'"()\[\]{}<>]/g, '')
+      .toLowerCase();
+  },
+
+  compareRecite(original, recognized) {
+    const norm = (t) => this.normalizeForCompare(t);
+    const origNorm = norm(original);
+    const recogNorm = norm(recognized);
+
+    if (!recogNorm) return { score: 0, details: [], correct: 0, total: origNorm.length };
+
+    let correct = 0;
+    let i = 0, j = 0;
+    const details = [];
+    const origChars = origNorm.split('');
+    const recogChars = recogNorm.split('');
+
+    while (i < origChars.length && j < recogChars.length) {
+      if (origChars[i] === recogChars[j]) {
+        correct++;
+        details.push({ char: origChars[i], match: true });
+        i++;
+        j++;
+      } else {
+        let found = false;
+        for (let look = 1; look <= 3 && j + look < recogChars.length; look++) {
+          if (origChars[i] === recogChars[j + look]) {
+            details.push({ char: origChars[i], match: true });
+            correct++;
+            i++;
+            j += look + 1;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          details.push({ char: origChars[i], match: false });
+          i++;
+        }
+      }
+    }
+
+    while (i < origChars.length) {
+      details.push({ char: origChars[i], match: false });
+      i++;
+    }
+
+    const score = origNorm.length > 0 ? Math.round(correct / origNorm.length * 100) : 0;
+    return { score, details, correct, total: origNorm.length };
   }
 };

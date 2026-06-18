@@ -526,6 +526,13 @@ body::before{
 }
 .recite-reveal-btn:hover{border-color:var(--gold);color:var(--ink);background:var(--gold-pale)}
 
+.recite-result{display:flex;flex-direction:column;align-items:center;padding:12px 0;width:100%}
+.recite-score{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:8px;font-family:var(--font-serif)}
+.recite-detail{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;padding:8px;margin-bottom:8px}
+.recite-char-result{display:inline-block;padding:2px 4px;border-radius:3px;font-size:14px;font-family:var(--font-serif)}
+.recite-char-result.correct{background:rgba(74,140,92,.15);color:var(--good)}
+.recite-char-result.wrong{background:rgba(192,57,43,.15);color:var(--again);text-decoration:line-through}
+
 .speak-highlight{background:rgba(194,59,34,.18);border-radius:4px;padding:3px 6px;margin:-3px -6px;transition:all .25s ease;box-shadow:inset 0 0 0 1.5px rgba(194,59,34,.35),0 0 8px rgba(194,59,34,.1);transform:scale(1.02)}
 .dark .speak-highlight{background:rgba(224,90,71,.22);box-shadow:inset 0 0 0 1.5px rgba(224,90,71,.4),0 0 10px rgba(224,90,71,.15);transform:scale(1.02)}
 @keyframes speakPulse{0%,100%{box-shadow:inset 0 0 0 1.5px rgba(194,59,34,.35),0 0 8px rgba(194,59,34,.1)}50%{box-shadow:inset 0 0 0 2px rgba(194,59,34,.5),0 0 14px rgba(194,59,34,.2)}}
