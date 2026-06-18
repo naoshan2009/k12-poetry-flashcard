@@ -177,7 +177,61 @@ const updateStudyTime = (seconds) => {
   const stats = loadStats();
   stats.totalTime += seconds;
   stats.sessions++;
+  const today = new Date().toISOString().slice(0, 10);
+  if (!stats.studyDates) stats.studyDates = {};
+  stats.studyDates[today] = (stats.studyDates[today] || 0) + 1;
+  if (!stats.lastStudyDate) {
+    stats.streak = 1;
+  } else if (stats.lastStudyDate === today) {
+    // same day, no change
+  } else {
+    const last = new Date(stats.lastStudyDate);
+    const now = new Date(today);
+    const diff = Math.round((now - last) / 86400000);
+    stats.streak = diff === 1 ? (stats.streak || 0) + 1 : 1;
+  }
+  stats.lastStudyDate = today;
   saveStats(stats);
+};
+
+const _readSRSFromStorage = () => {
+  try {
+    const d = JSON.parse(localStorage.getItem(SRS_STORAGE_KEY));
+    return d && typeof d === 'object' ? d : {};
+  } catch (e) {
+    return {};
+  }
+};
+
+const _getSRSData = () => {
+  if (_srsCache && Object.keys(_srsCache).length > 0) return _srsCache;
+  return _readSRSFromStorage();
+};
+
+const getTodayReviewCount = () => {
+  const states = _getSRSData();
+  const now = Date.now();
+  let count = 0;
+  for (const key in states) {
+    const s = states[key];
+    if (s.interval === 0 || now >= s.nextReview) count++;
+  }
+  return count;
+};
+
+const getMasteryRate = (allPoems) => {
+  const states = _getSRSData();
+  let mastered = 0;
+  let learned = 0;
+  for (const p of allPoems) {
+    const key = `${p.t}|${p.a}`;
+    const s = states[key];
+    if (s) {
+      learned++;
+      if (s.repetitions >= 2) mastered++;
+    }
+  }
+  return { mastered, learned, total: allPoems.length };
 };
 
 const getWeakPoems = (allPoems, limit) => {
@@ -198,4 +252,57 @@ const getWeakPoems = (allPoems, limit) => {
   
   weakList.sort((a, b) => a.repetitions - b.repetitions || a.easeFactor - b.easeFactor);
   return weakList.slice(0, limit || 10);
+};
+
+// 数据备份与恢复
+const exportAllData = () => {
+  const data = {
+    version: 1,
+    exportDate: new Date().toISOString(),
+    progress: localStorage.getItem(STORAGE_KEY),
+    srsStates: localStorage.getItem(SRS_STORAGE_KEY),
+    favorites: localStorage.getItem(FAVORITES_KEY),
+    stats: localStorage.getItem(STATS_KEY),
+    theme: localStorage.getItem('k12_theme')
+  };
+  return JSON.stringify(data, null, 2);
+};
+
+const importAllData = (jsonStr) => {
+  const data = JSON.parse(jsonStr);
+  if (!data || data.version !== 1) throw new Error('备份格式不兼容');
+
+  const keys = [];
+  if (data.progress) { localStorage.setItem(STORAGE_KEY, data.progress); keys.push('学习进度'); }
+  if (data.srsStates) { localStorage.setItem(SRS_STORAGE_KEY, data.srsStates); keys.push('SRS状态'); }
+  if (data.favorites) { localStorage.setItem(FAVORITES_KEY, data.favorites); keys.push('收藏'); }
+  if (data.stats) { localStorage.setItem(STATS_KEY, data.stats); keys.push('统计'); }
+  if (data.theme) { localStorage.setItem('k12_theme', data.theme); keys.push('主题'); }
+
+  _srsCache = null;
+  favorites = new Set();
+  loadFavorites();
+
+  return keys;
+};
+
+const downloadFile = (content, filename, type) => {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+const exportAnkiFormat = (allPoems) => {
+  const lines = allPoems.map(p => {
+    const front = p.t + '（' + p.a + '）';
+    const back = p.c.replace(/\n/g, '<br>') + '<br><br><small>' + (GENRE_LABELS[p.g] || p.g) + ' · ' + p.d + '</small>';
+    return front + '\t' + back;
+  });
+  return lines.join('\n');
 };

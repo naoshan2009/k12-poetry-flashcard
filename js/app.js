@@ -49,6 +49,7 @@ const App = {
         const aoutW = $('annotationOuter'); if (aoutW) aoutW.style.display = 'none';
         UI.hideElement('cardArea');
         UI.hideElement('btnArea');
+        this.showWelcomeInsights();
       }
 
       this.bindKeyboard();
@@ -141,8 +142,28 @@ const App = {
     const pt = $('poemText');
     if (pt.dataset.reciteSaved) return;
     pt.dataset.reciteSaved = pt.innerHTML;
-    pt.innerHTML = '<div class="recite-hint" onclick="App.revealPoem()"><div class="recite-hint-icon">🧠</div><div class="recite-hint-text">先默背，再点击揭示</div></div>';
+
+    const p = this.poems[this.currentIndex];
+    const lines = p.c.split('\n').filter(l => l.trim());
+    const hintHtml = lines.map((line, i) => {
+      const first = line.charAt(0);
+      const rest = line.slice(1);
+      return '<div class="recite-line" data-idx="' + i + '">' +
+        '<span class="recite-char">' + first + '</span>' +
+        '<span class="recite-hidden">' + rest + '</span>' +
+        '</div>';
+    }).join('');
+
+    pt.innerHTML = '<div class="recite-body">' + hintHtml +
+      '<div class="recite-actions">' +
+      '<button class="recite-reveal-btn" onclick="App.revealAllLines()">揭示全部</button>' +
+      '</div></div>';
     pt.scrollTop = 0;
+
+    pt.onclick = (e) => {
+      const line = e.target.closest('.recite-line');
+      if (line) line.classList.toggle('revealed');
+    };
   },
 
   hideReciteOverlay() {
@@ -156,6 +177,11 @@ const App = {
 
   revealPoem() {
     this.hideReciteOverlay();
+  },
+
+  revealAllLines() {
+    const pt = $('poemText');
+    if (pt) pt.querySelectorAll('.recite-line').forEach(l => l.classList.add('revealed'));
   },
 
   applyFilters() {
@@ -264,6 +290,23 @@ const App = {
       badge.style.borderColor = srsStatus.color;
     }
 
+    const cd = $('reviewCountdown');
+    if (cd) {
+      const srsState = getPoemSRSState(p);
+      const now = Date.now();
+      if (srsState.interval === 0) {
+        cd.textContent = '';
+      } else if (now >= srsState.nextReview) {
+        cd.textContent = '📖 待复习';
+      } else {
+        const diff = srsState.nextReview - now;
+        const mins = Math.ceil(diff / 60000);
+        if (mins < 60) cd.textContent = '⏱ ' + mins + '分钟后复习';
+        else if (mins < 1440) cd.textContent = '⏱ ' + Math.ceil(mins / 60) + '小时后复习';
+        else cd.textContent = '⏱ ' + Math.ceil(mins / 1440) + '天后复习';
+      }
+    }
+
     const inner = $('cardInner');
     if (inner) inner.classList.remove('flipped');
 
@@ -352,6 +395,18 @@ const App = {
 
   searchQuery: '',
 
+  showWelcomeInsights() {
+    const reviewCount = getTodayReviewCount();
+    const stats = loadStats();
+    const mastery = getMasteryRate(this.allPoems);
+    const rate = mastery.learned > 0
+      ? Math.round(mastery.mastered / mastery.total * 100)
+      : Math.min(Math.round((stats.mastered || 0) / this.allPoems.length * 100), 100);
+    setTxt('todayReviewCount', reviewCount);
+    setTxt('streakCount', (stats.streak || 0) + '天');
+    setTxt('masteryRate', rate + '%');
+  },
+
   doSearch() {
     const si = $('searchInput');
     const q = si ? si.value.trim().toLowerCase() : '';
@@ -366,7 +421,8 @@ const App = {
     this.searchQuery = q;
 
     const matches = this.allPoems.filter(p =>
-      p.t.toLowerCase().includes(q) || p.a.toLowerCase().includes(q) || p.c.toLowerCase().includes(q)
+      p.t.toLowerCase().includes(q) || p.a.toLowerCase().includes(q) || p.c.toLowerCase().includes(q) ||
+      (p.ann && p.ann.toLowerCase().includes(q))
     );
 
     if (!matches.length) {
@@ -399,6 +455,8 @@ const App = {
     UI.hideComplete();
     UI.showElement('cardArea');
     UI.showElement('btnArea');
+
+    const hb = $('homeBtn'); if (hb) hb.style.display = '';
 
     const fs = $('filterSummary');
     if (fs) fs.classList.add('on');
@@ -438,6 +496,19 @@ const App = {
     if (rb) rb.classList.remove('show');
     this.resetAllFilters();
     this.startLearning();
+  },
+
+  goHome() {
+    Speech.stop();
+    if (this.reciteMode) this.hideReciteOverlay();
+    UI.hideElement('cardArea');
+    UI.hideElement('btnArea');
+    UI.hideComplete();
+    const hb = $('homeBtn'); if (hb) hb.style.display = 'none';
+    const fs = $('filterSummary'); if (fs) fs.classList.remove('on');
+    const aout = $('annotationOuter'); if (aout) aout.style.display = 'none';
+    this.showWelcomeInsights();
+    const welcome = $('welcome'); if (welcome) welcome.style.display = 'flex';
   },
 
   importCSV(file) {
@@ -553,6 +624,8 @@ const App = {
   _touchStartX: 0,
   _touchStartY: 0,
   _touchStartTime: 0,
+  _touchSwiping: false,
+  _touchDirection: null,
 
   bindTouch() {
     const card = $('cardContainer');
@@ -561,17 +634,49 @@ const App = {
       this._touchStartX = e.touches[0].clientX;
       this._touchStartY = e.touches[0].clientY;
       this._touchStartTime = Date.now();
+      this._touchSwiping = false;
+      this._touchDirection = null;
     }, { passive: true });
+
+    card.addEventListener('touchmove', (e) => {
+      const dx = e.touches[0].clientX - this._touchStartX;
+      const dy = e.touches[0].clientY - this._touchStartY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      if (!this._touchDirection && (absDx > 15 || absDy > 15)) {
+        this._touchDirection = absDx > absDy ? 'h' : 'v';
+      }
+
+      if (this._touchDirection === 'h' && absDx > 15) {
+        this._touchSwiping = true;
+        const inner = $('cardInner');
+        if (inner && !this.isFlipped) {
+          const clamp = Math.max(-120, Math.min(120, dx * 0.6));
+          const rot = clamp * 0.15;
+          inner.style.transition = 'none';
+          inner.style.transform = 'translateX(' + clamp + 'px) rotateY(' + rot + 'deg)';
+        }
+      }
+    }, { passive: true });
+
     card.addEventListener('touchend', (e) => {
       const dx = e.changedTouches[0].clientX - this._touchStartX;
       const dy = e.changedTouches[0].clientY - this._touchStartY;
       const dt = Date.now() - this._touchStartTime;
-      if (dt > 500) return;
+
+      const inner = $('cardInner');
+      if (inner) {
+        inner.style.transition = '';
+        inner.style.transform = '';
+      }
+
+      if (dt > 600) return;
 
       const absDx = Math.abs(dx);
       const absDy = Math.abs(dy);
 
-      if (absDx > 60 && absDx > absDy * 1.5) {
+      if (this._touchSwiping && absDx > 50 && absDx > absDy * 1.5) {
         if (dx > 0) {
           this.prevPoem();
         } else {
@@ -579,9 +684,12 @@ const App = {
         }
       } else if (absDy > 50 && absDy > absDx * 1.5) {
         this.flipCard();
-      } else if (absDx > 40 && absDy < 30) {
+      } else if (absDx > 40 && absDy < 30 && !this._touchSwiping) {
         this.flipCard();
       }
+
+      this._touchSwiping = false;
+      this._touchDirection = null;
     }, { passive: true });
   },
 
@@ -590,6 +698,8 @@ const App = {
     this.currentIndex--;
     this.isFlipped = false;
     UI.updateProgress(this.currentIndex, this.poems.length, this.stats);
+    const c = $('cardContainer');
+    if (c) { c.classList.remove('slide-left','slide-right'); void c.offsetWidth; c.classList.add('slide-right'); }
     this.showCard();
   },
 
@@ -598,6 +708,8 @@ const App = {
     this.currentIndex++;
     this.isFlipped = false;
     UI.updateProgress(this.currentIndex, this.poems.length, this.stats);
+    const c = $('cardContainer');
+    if (c) { c.classList.remove('slide-left','slide-right'); void c.offsetWidth; c.classList.add('slide-left'); }
     this.showCard();
   },
 
@@ -700,7 +812,8 @@ function resetAllFilters() { App.resetAllFilters(); }
 function startLearning() { App.startLearning(); }
 function resumeProgress() { App.resumeProgress(); }
 function clearAndStart() { App.clearAndStart(); }
-function flipCard(e) { if(e&&e.target&&e.target.closest('.fav-btn,.annotation-toggle,.annotation-content,.util-btn,button'))return; App.flipCard(); }
+function goHome() { App.goHome(); }
+function flipCard(e) { if(e&&e.target&&e.target.closest('.fav-btn,.annotation-toggle,.annotation-content'))return; App.flipCard(); }
 function rateCard(level) { App.rateCard(level); }
 function speakCurrent() {
   if (App.poems.length && App.currentIndex < App.poems.length) {
@@ -715,11 +828,51 @@ function clearSearch() {
 }
 function importCSV(file) { App.importCSV(file); }
 
+function exportData() {
+  try {
+    const json = exportAllData();
+    const date = new Date().toISOString().slice(0, 10);
+    downloadFile(json, '古诗文记诵卡_备份_' + date + '.json', 'application/json');
+    UI.showToast('✅ 备份已导出');
+  } catch (e) {
+    UI.showToast('导出失败: ' + e.message);
+  }
+}
+
+function exportAnki() {
+  try {
+    const content = exportAnkiFormat(App.allPoems);
+    const date = new Date().toISOString().slice(0, 10);
+    downloadFile(content, '古诗文记诵卡_Anki_' + date + '.txt', 'text/plain');
+    UI.showToast('✅ Anki 格式已导出');
+  } catch (e) {
+    UI.showToast('导出失败: ' + e.message);
+  }
+}
+
+function importData(file) {
+  if (!file || file.size > 2 * 1024 * 1024) {
+    UI.showToast('文件过大或无效');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onerror = () => UI.showToast('文件读取失败');
+  reader.onload = e => {
+    try {
+      const keys = importAllData(e.target.result);
+      UI.showToast('✅ 已恢复: ' + keys.join('、'));
+      setTimeout(() => location.reload(), 800);
+    } catch (err) {
+      UI.showToast('恢复失败: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
 function showStats() {
   const stats = loadStats();
   const weakPoems = getWeakPoems(App.allPoems, 10);
   
-  // Format time
   const hours = Math.floor(stats.totalTime / 3600);
   const mins = Math.floor((stats.totalTime % 3600) / 60);
   const timeStr = hours > 0 ? hours + '时' + mins + '分' : mins + '分';
@@ -727,9 +880,14 @@ function showStats() {
   setTxt('statsTotalTime', timeStr);
   setTxt('statsSessions', stats.sessions);
   setTxt('statsMastered', stats.mastered);
-  setTxt('statsReviewed', stats.reviewed);
+  setTxt('statsStreak', (stats.streak || 0) + '天');
+
+  const mastery = getMasteryRate(App.allPoems);
+  const rate = mastery.learned > 0
+    ? Math.round(mastery.mastered / mastery.total * 100)
+    : Math.min(Math.round((stats.mastered || 0) / App.allPoems.length * 100), 100);
+  setTxt('statsMastery', rate + '%');
   
-  // Render weak poems
   const weakList = $('weakPoemsList');
   if (weakPoems.length === 0) {
     weakList.innerHTML = '<div style="text-align:center;color:var(--ink-muted);padding:20px;font-size:12px">暂无薄弱诗文</div>';
@@ -740,6 +898,72 @@ function showStats() {
         '<span class="weak-item-count">掌握度: ' + item.repetitions + '/5</span>' +
         '</div>';
     }).join('');
+  }
+
+  const heatmap = $('heatmapWrap');
+  if (heatmap) {
+    const studyDates = stats.studyDates || {};
+    const today = new Date();
+    let cells = '';
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const count = studyDates[key] || 0;
+      const lvl = count === 0 ? '' : count <= 2 ? 'l1' : count <= 4 ? 'l2' : count <= 7 ? 'l3' : 'l4';
+      cells += '<div class="heatmap-cell ' + lvl + '" title="' + key + ': ' + count + '次"></div>';
+    }
+    heatmap.innerHTML = cells;
+  }
+
+  const mf = $('masteryFill');
+  if (mf) mf.style.width = rate + '%';
+
+  const tc = $('trendChart');
+  if (tc) {
+    const studyDates = stats.studyDates || {};
+    const days = [];
+    const today = new Date();
+    let cumMastered = 0;
+    let cumTotal = 0;
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const count = studyDates[key] || 0;
+      if (count > 0) {
+        cumMastered += Math.round(count * rate / 100);
+        cumTotal += count;
+      }
+      const dayRate = cumTotal > 0 ? Math.min(Math.round(cumMastered / cumTotal * 100), 100) : 0;
+      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: dayRate, hasStudy: count > 0 });
+    }
+
+    const w = 280, h = 70, pad = 20;
+    const points = days.map((d, i) => {
+      const x = pad + (i / 29) * (w - pad * 2);
+      const y = h - pad - (d.rate / 100) * (h - pad * 2);
+      return { x, y, label: d.label, rate: d.rate, hasStudy: d.hasStudy };
+    });
+
+    const pathD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+    const areaD = pathD + ' L' + points[points.length - 1].x.toFixed(1) + ',' + (h - pad) + ' L' + points[0].x.toFixed(1) + ',' + (h - pad) + ' Z';
+
+    let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '">';
+    svg += '<defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cinnabar)"/><stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0"/></linearGradient></defs>';
+    svg += '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+    svg += '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+    svg += '<path d="' + areaD + '" class="trend-area"/>';
+    svg += '<path d="' + pathD + '" class="trend-line"/>';
+    points.forEach(p => {
+      if (p.hasStudy) svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" class="trend-dot"/>';
+    });
+    svg += '<text x="' + pad + '" y="' + (h - 4) + '" class="trend-label">' + points[0].label + '</text>';
+    svg += '<text x="' + (w - pad) + '" y="' + (h - 4) + '" class="trend-label" text-anchor="end">' + points[points.length - 1].label + '</text>';
+    svg += '<text x="' + pad + '" y="' + (pad - 4) + '" class="trend-label">100%</text>';
+    svg += '<text x="' + pad + '" y="' + (h / 2 + 4) + '" class="trend-label">50%</text>';
+    svg += '</svg>';
+    tc.innerHTML = svg;
   }
   
   $('statsModal').classList.add('show');

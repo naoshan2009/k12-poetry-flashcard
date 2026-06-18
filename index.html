@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>全学段古诗文记诵卡</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c23b22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
@@ -36,8 +41,20 @@
     <button class="icon-btn" onclick="toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
     <button class="icon-btn" onclick="showStats()" title="学习统计" aria-label="学习统计">📊</button>
     <span class="bar-sep">|</span>
+    <button class="icon-btn" id="homeBtn" onclick="goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
+    <button class="icon-btn mode-btn" id="autoDarkBtn" onclick="UI.toggleAutoDark()" title="定时深色 (18-7)" aria-label="定时深色">⏰</button>
     <button class="icon-btn" onclick="showHelp()" title="快捷键帮助" aria-label="帮助">❓</button>
-    <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色模式" aria-label="切换深色模式">🌙</button>
+  </div>
+
+  <div class="auto-dark-bar" id="autoDarkBar">
+    <span class="auto-dark-label">深色时段</span>
+    <select id="autoDarkStart" onchange="UI.setAutoDarkTime(+this.value,+$('autoDarkEnd').value)">
+      <option value="17">17:00</option><option value="18" selected>18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option>
+    </select>
+    <span class="auto-dark-sep">—</span>
+    <select id="autoDarkEnd" onchange="UI.setAutoDarkTime(+$('autoDarkStart').value,+this.value)">
+      <option value="5">5:00</option><option value="6">6:00</option><option value="7" selected>7:00</option><option value="8">8:00</option><option value="9">9:00</option>
+    </select>
   </div>
 
   <!-- Filter summary + collapsible panel -->
@@ -132,6 +149,7 @@
           <div class="poem-author" id="poemAuthor">作者</div>
           <div class="poem-dynasty" id="poemDynasty"></div>
           <div class="poem-genre-label" id="poemGenreLabel"></div>
+          <div class="review-countdown" id="reviewCountdown"></div>
           <div class="tap-hint">点击翻转</div>
         </div>
         <div class="card-face card-back" id="cardBack">
@@ -164,6 +182,20 @@
     <h2>全学段古诗文记诵卡</h2>
     <p>新课标 1~12 年级 古诗文共 <b id="welcomeCount">--</b></p>
     <p>先秦 · 汉 · 魏晋 · 唐 · 宋 · 元 · 明 · 清</p>
+    <div class="welcome-insights" id="welcomeInsights">
+      <div class="insight-card">
+        <div class="insight-num" id="todayReviewCount">0</div>
+        <div class="insight-label">今日待复习</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num" id="streakCount">0</div>
+        <div class="insight-label">连续天数</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num" id="masteryRate">0%</div>
+        <div class="insight-label">掌握率</div>
+      </div>
+    </div>
     <button class="btn-start" onclick="startLearning()">开始学习</button>
     <button class="btn-import-csv" onclick="document.getElementById('csvInput').click()">导入自定义 CSV</button>
     <input type="file" class="csv-input" id="csvInput" accept=".csv" onchange="if(this.files[0])importCSV(this.files[0]);this.value=''">
@@ -217,14 +249,26 @@
   <div class="modal-overlay" id="statsModal" onclick="if(event.target===this)hideStats()">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
       <h3 id="statsTitle">📊 学习统计</h3>
-      <div class="stats-grid">
-        <div class="stat-card"><div class="num" id="statsTotalTime">0</div><div class="label">累计时长</div></div>
-        <div class="stat-card"><div class="num" id="statsSessions">0</div><div class="label">学习次数</div></div>
+      <div class="stats-grid stats-grid-modal">
+        <div class="stat-card"><div class="num" id="statsTotalTime">0</div><div class="label">时长</div></div>
+        <div class="stat-card"><div class="num" id="statsSessions">0</div><div class="label">次数</div></div>
         <div class="stat-card"><div class="num" id="statsMastered">0</div><div class="label">已掌握</div></div>
-        <div class="stat-card"><div class="num" id="statsReviewed">0</div><div class="label">已复习</div></div>
+        <div class="stat-card"><div class="num" id="statsStreak">0天</div><div class="label">连续</div></div>
+        <div class="stat-card"><div class="num" id="statsMastery">0%</div><div class="label">掌握率</div></div>
       </div>
-      <h3 style="margin-top:12px;font-size:13px">📉 薄弱诗文</h3>
+      <div class="mastery-bar"><div class="mastery-fill" id="masteryFill" style="width:0%"></div></div>
+      <h3 style="margin-top:10px;font-size:13px">📈 掌握趋势</h3>
+      <div class="trend-chart" id="trendChart"></div>
+      <h3 style="margin-top:10px;font-size:13px">📅 学习日历</h3>
+      <div class="heatmap-wrap" id="heatmapWrap"></div>
+      <h3 style="margin-top:10px;font-size:13px">📉 薄弱诗文</h3>
       <div id="weakPoemsList" class="weak-list"></div>
+      <div class="stats-actions">
+        <button class="util-btn" onclick="exportData()">📦 导出备份</button>
+        <button class="util-btn" onclick="exportAnki()">📋 导出Anki</button>
+        <button class="util-btn" onclick="document.getElementById('backupInput2').click()">📥 导入备份</button>
+        <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
+      </div>
       <button class="modal-close" onclick="hideStats()">关闭</button>
     </div>
   </div>
@@ -244,6 +288,10 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sw-notice" id="swNotice" role="alert">
+  <span id="swNoticeText"></span>
+  <button class="sw-notice-btn" id="swNoticeBtn" onclick="handleSWNotice()"></button>
+</div>
 <div id="cardAnnouncer" aria-live="assertive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)"></div>
 
 <!-- JavaScript模块 -->
@@ -254,5 +302,62 @@
 <script src="js/ui.js"></script>
 <script src="js/speech.js"></script>
 <script src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  let swReg;
+  navigator.serviceWorker.register('/service-worker.js').then(reg => {
+    swReg = reg;
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          showSWNotice('有新版本可用', '更新', 'update');
+        }
+      });
+    });
+  }).catch(() => {});
+
+  window._swReg = () => swReg;
+}
+
+window.addEventListener('online', () => {
+  hideSWNotice();
+});
+window.addEventListener('offline', () => {
+  showSWNotice('当前处于离线状态', '', 'offline');
+});
+
+function showSWNotice(text, btnText, type) {
+  const el = $('swNotice');
+  const txt = $('swNoticeText');
+  const btn = $('swNoticeBtn');
+  if (!el) return;
+  txt.textContent = text;
+  el.className = 'sw-notice show' + (type === 'offline' ? ' offline' : '');
+  if (btnText) {
+    btn.textContent = btnText;
+    btn.style.display = '';
+    btn.dataset.action = type;
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+function hideSWNotice() {
+  const el = $('swNotice');
+  if (el) el.classList.remove('show');
+}
+
+function handleSWNotice() {
+  const btn = $('swNoticeBtn');
+  if (btn && btn.dataset.action === 'update') {
+    const reg = window._swReg && window._swReg();
+    if (reg && reg.waiting) {
+      reg.waiting.postMessage({ type: 'skipWaiting' });
+      location.reload();
+    }
+  }
+}
+</script>
 </body>
 </html>

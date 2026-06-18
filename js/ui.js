@@ -1,8 +1,11 @@
 // ==================== UI MODULE ====================
 
 const UI = {
-  // 深色模式
   isDark: false,
+  autoDark: false,
+  autoDarkStart: 18,
+  autoDarkEnd: 7,
+  _autoDarkTimer: null,
 
   loadTheme() {
     const saved = localStorage.getItem('k12_theme');
@@ -14,12 +17,84 @@ const UI = {
       this.isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
     this.applyTheme();
+
+    const auto = localStorage.getItem('k12_auto_dark');
+    if (auto) {
+      try {
+        const cfg = JSON.parse(auto);
+        this.autoDark = true;
+        this.autoDarkStart = cfg.start || 18;
+        this.autoDarkEnd = cfg.end || 7;
+        this._checkAutoDark();
+        this._startAutoDarkTimer();
+        this._updateAutoDarkBtn();
+        const bar = $('autoDarkBar');
+        if (bar) { bar.classList.add('show'); $('autoDarkStart').value = this.autoDarkStart; $('autoDarkEnd').value = this.autoDarkEnd; }
+      } catch (e) {}
+    }
   },
 
   toggleTheme() {
     this.isDark = !this.isDark;
     this.applyTheme();
-    localStorage.setItem('k12_theme', this.isDark ? 'dark' : 'light');
+    if (this.autoDark) {
+      localStorage.setItem('k12_theme', this.isDark ? 'dark' : 'light');
+    } else {
+      localStorage.setItem('k12_theme', this.isDark ? 'dark' : 'light');
+    }
+  },
+
+  toggleAutoDark() {
+    this.autoDark = !this.autoDark;
+    const bar = $('autoDarkBar');
+    if (this.autoDark) {
+      localStorage.setItem('k12_auto_dark', JSON.stringify({ start: this.autoDarkStart, end: this.autoDarkEnd }));
+      this._checkAutoDark();
+      this._startAutoDarkTimer();
+      if (bar) { bar.classList.add('show'); $('autoDarkStart').value = this.autoDarkStart; $('autoDarkEnd').value = this.autoDarkEnd; }
+      UI.showToast('🌙 定时深色已开启 ' + this.autoDarkStart + ':00-' + this.autoDarkEnd + ':00');
+    } else {
+      localStorage.removeItem('k12_auto_dark');
+      this._stopAutoDarkTimer();
+      if (bar) bar.classList.remove('show');
+      UI.showToast('☀️ 定时深色已关闭');
+    }
+    this._updateAutoDarkBtn();
+  },
+
+  setAutoDarkTime(start, end) {
+    this.autoDarkStart = start;
+    this.autoDarkEnd = end;
+    if (this.autoDark) {
+      localStorage.setItem('k12_auto_dark', JSON.stringify({ start, end }));
+      this._checkAutoDark();
+    }
+  },
+
+  _checkAutoDark() {
+    if (!this.autoDark) return;
+    const h = new Date().getHours();
+    const inDark = this.autoDarkStart > this.autoDarkEnd
+      ? (h >= this.autoDarkStart || h < this.autoDarkEnd)
+      : (h >= this.autoDarkStart && h < this.autoDarkEnd);
+    if (this.isDark !== inDark) {
+      this.isDark = inDark;
+      this.applyTheme();
+    }
+  },
+
+  _startAutoDarkTimer() {
+    this._stopAutoDarkTimer();
+    this._autoDarkTimer = setInterval(() => this._checkAutoDark(), 60000);
+  },
+
+  _stopAutoDarkTimer() {
+    if (this._autoDarkTimer) { clearInterval(this._autoDarkTimer); this._autoDarkTimer = null; }
+  },
+
+  _updateAutoDarkBtn() {
+    const btn = $('autoDarkBtn');
+    if (btn) btn.classList.toggle('on', this.autoDark);
   },
 
   applyTheme() {

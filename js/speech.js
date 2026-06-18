@@ -1,8 +1,11 @@
 // ==================== SPEECH MODULE ====================
 
 const Speech = {
-  state: 0, // 0=空闲, 1=朗读中, 2=暂停中
+  state: 0,
   btn: null,
+  _lines: [],
+  _lineIdx: 0,
+  _highlightTimer: null,
 
   init() {
     this.btn = $('speakBtn');
@@ -12,7 +15,6 @@ const Speech = {
     }
   },
 
-  // 通假字/多音字替换规则
   REPLACEMENTS: [
     [/不亦说乎/g, '不亦悦乎'], [/诲女/g, '诲汝'], [/谓女/g, '谓汝'],
     [/便要还家/g, '便邀还家'], [/属予/g, '嘱予'], [/不辟/g, '不避'], [/辟患/g, '避患'],
@@ -33,16 +35,13 @@ const Speech = {
     [/(\S)不亦说乎/g, '$1不亦悦乎']
   ],
 
-  // 预处理文本
   preprocessText(text) {
     let t = text;
-    // 标点转换
     t = t.replace(/[。！？]/g, '. ');
     t = t.replace(/[，、；：]/g, ', ');
     t = t.replace(/[""]/g, ' ').replace(/[""]/g, ' ');
     t = t.replace(/[《》'']/g, ' ').replace(/——/g, ', ').replace(/[—―]/g, ' ');
     t = t.replace(/[……\n]/g, '. ');
-    // 通假字替换
     this.REPLACEMENTS.forEach(([re, to]) => { t = t.replace(re, to); });
     return t;
   },
@@ -65,6 +64,19 @@ const Speech = {
     }
 
     window.speechSynthesis.cancel();
+    this._clearHighlight();
+
+    this._lines = text.split('\n').filter(l => l.trim());
+    if (this._lines.length <= 1) {
+      this._speakSingle(text);
+      return;
+    }
+
+    this._lineIdx = 0;
+    this._speakNextLine();
+  },
+
+  _speakSingle(text) {
     const processedText = this.preprocessText(text);
     const utterance = new SpeechSynthesisUtterance(processedText);
     utterance.lang = 'zh-CN';
@@ -85,10 +97,58 @@ const Speech = {
     window.speechSynthesis.speak(utterance);
   },
 
+  _speakNextLine() {
+    if (this._lineIdx >= this._lines.length) {
+      this.state = 0;
+      this._clearHighlight();
+      if (this.btn) this.btn.textContent = '🔊 朗读 (R)';
+      return;
+    }
+
+    this._highlightLine(this._lineIdx);
+
+    const line = this._lines[this._lineIdx];
+    const processedText = this.preprocessText(line);
+    const utterance = new SpeechSynthesisUtterance(processedText);
+    utterance.lang = 'zh-CN';
+    utterance.rate = 0.85;
+    utterance.pitch = 1.0;
+
+    const voices = window.speechSynthesis.getVoices();
+    const chineseVoice = voices.find(v => v.lang.startsWith('zh'));
+    if (chineseVoice) utterance.voice = chineseVoice;
+
+    utterance.onend = utterance.onerror = () => {
+      this._lineIdx++;
+      this._highlightTimer = setTimeout(() => this._speakNextLine(), 300);
+    };
+
+    this.state = 1;
+    if (this.btn) this.btn.textContent = '⏸ 暂停';
+    window.speechSynthesis.speak(utterance);
+  },
+
+  _highlightLine(idx) {
+    this._clearHighlight();
+    const pt = $('poemText');
+    if (!pt) return;
+    const lines = pt.querySelectorAll('.pl, .ciq-seg, .pr');
+    if (lines[idx]) {
+      lines[idx].classList.add('speak-highlight', 'speak-highlight-pulse');
+      lines[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  },
+
+  _clearHighlight() {
+    if (this._highlightTimer) { clearTimeout(this._highlightTimer); this._highlightTimer = null; }
+    document.querySelectorAll('.speak-highlight').forEach(el => el.classList.remove('speak-highlight', 'speak-highlight-pulse'));
+  },
+
   stop() {
     if (this.state) {
       window.speechSynthesis.cancel();
       this.state = 0;
+      this._clearHighlight();
       if (this.btn) this.btn.textContent = '🔊 朗读 (R)';
     }
   }
