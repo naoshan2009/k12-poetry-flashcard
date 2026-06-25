@@ -1284,6 +1284,28 @@ function updateWebDAVStatus() {
   }
 }
 
+// 注册同步状态回调
+WebDAV.onSyncStatus((status) => {
+  const infoEl = $('webdavLastSync');
+  if (!infoEl) return;
+  
+  switch (status) {
+    case 'uploading':
+      infoEl.textContent = '同步中...';
+      infoEl.style.color = 'var(--gold)';
+      break;
+    case 'success':
+      const now = new Date();
+      infoEl.textContent = '已配置 | 上次同步: ' + now.toLocaleString('zh-CN');
+      infoEl.style.color = '';
+      break;
+    case 'error':
+      infoEl.textContent = '同步失败，请检查网络';
+      infoEl.style.color = 'var(--cinnabar)';
+      break;
+  }
+});
+
 (async function init() {
   await App.init();
   updateWebDAVStatus();

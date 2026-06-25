@@ -246,12 +246,90 @@ const WebDAV = {
 
   // 延迟同步（防抖）
   _syncTimer: null,
+  _isSyncing: false,
+  _syncCallbacks: [],
+
   debouncedSync() {
     if (!this.autoSync.enabled || !this.isConfigured()) return;
     if (this._syncTimer) clearTimeout(this._syncTimer);
     this._syncTimer = setTimeout(() => {
       this.syncUpload();
     }, 2000);
+  },
+
+  // 注册同步状态回调
+  onSyncStatus(callback) {
+    this._syncCallbacks.push(callback);
+  },
+
+  // 通知同步状态变化
+  _notifySyncStatus(status) {
+    this._syncCallbacks.forEach(cb => cb(status));
+  },
+
+  // 同步上传（带状态通知）
+  async syncUpload() {
+    if (this._isSyncing) return false;
+    
+    try {
+      this._isSyncing = true;
+      this._notifySyncStatus('uploading');
+      
+      // 确保文件夹存在
+      await this.createFolder();
+      
+      // 导出当前数据
+      const data = exportAllData();
+      const date = new Date().toISOString().slice(0, 10);
+      const filename = 'k12_poems_backup_' + date + '.json';
+      
+      // 上传
+      const success = await this.upload(filename, data);
+      if (success) {
+        localStorage.setItem('k12_webdav_last_sync', new Date().toISOString());
+        this._notifySyncStatus('success');
+      } else {
+        this._notifySyncStatus('error');
+      }
+      return success;
+    } catch (e) {
+      console.error('Sync upload failed:', e);
+      this._notifySyncStatus('error');
+      return false;
+    } finally {
+      this._isSyncing = false;
+    }
+  },
+
+  // 页面关闭时可靠上传（使用sendBeacon）
+  syncOnClose() {
+    if (!this.autoSync.enabled || !this.isConfigured()) return;
+    
+    try {
+      const data = exportAllData();
+      const date = new Date().toISOString().slice(0, 10);
+      const filename = 'k12_poems_backup_' + date + '.json';
+      const url = this.config.server + this.config.folder + filename;
+      
+      // 使用sendBeacon确保页面关闭时也能发送
+      const blob = new Blob([data], { type: 'application/json' });
+      const auth = this.getAuthHeader();
+      
+      // sendBeacon不支持自定义header，使用fetch + keepalive
+      fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Authorization': auth,
+          'Content-Type': 'application/json'
+        },
+        body: data,
+        keepalive: true
+      }).catch(() => {});
+      
+      localStorage.setItem('k12_webdav_last_sync', new Date().toISOString());
+    } catch (e) {
+      console.error('Sync on close failed:', e);
+    }
   }
 };
 
@@ -260,9 +338,7 @@ WebDAV.init();
 WebDAV.autoSync.load();
 WebDAV.autoSync.start();
 
-// 页面关闭时同步
+// 页面关闭时可靠同步
 window.addEventListener('beforeunload', () => {
-  if (WebDAV.autoSync.enabled && WebDAV.isConfigured()) {
-    WebDAV.syncUpload();
-  }
+  WebDAV.syncOnClose();
 });
