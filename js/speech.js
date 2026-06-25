@@ -43,7 +43,7 @@ const Speech = {
     t = t.replace(/[。！？]/g, '. ')       // 句末 → 长停顿
       .replace(/[，、；：]/g, ', ')         // 句中 → 短停顿
       .replace(/[……]/g, '... ')            // 省略号 → 长停顿
-      .replace(/\n/g, '. ')                // 换行 → 长停顿
+      .replace(/\n/g, '... ')              // 换行 → 长停顿（诗歌分行）
       .replace(/[""《》''—―]/g, ' ')       // 书名号/引号 → 去噪
       .replace(/——/g, ', ');               // 双破折号 → 短停顿
     // 通假字替换
@@ -51,36 +51,48 @@ const Speech = {
     for (let i = 0, len = reps.length; i < len; i++) {
       t = t.replace(reps[i][0], reps[i][1]);
     }
+    // 添加更自然的停顿：在"之"、"乎"、"者"、"也"后加微停顿
+    t = t.replace(/(之|乎|者|也|矣|兮|哉)/g, '$1, ');
+    // 去除连续逗号
+    t = t.replace(/, , /g, ', ');
+    t = t.replace(/, \./g, '.');
     return t;
   },
 
   // 根据诗文类型选择最佳参数
   getVoiceParams(genre) {
     const params = {
-      // 诗词类：较慢，音调稍高
-      wujue: { rate: 0.75, pitch: 1.1 },
-      qijue: { rate: 0.75, pitch: 1.1 },
-      wulu: { rate: 0.72, pitch: 1.05 },
-      qilu: { rate: 0.72, pitch: 1.05 },
-      wugu: { rate: 0.7, pitch: 1.0 },
-      qigu: { rate: 0.7, pitch: 1.0 },
-      yuefu: { rate: 0.72, pitch: 1.05 },
-      xing: { rate: 0.72, pitch: 1.05 },
-      ge: { rate: 0.72, pitch: 1.05 },
-      // 词曲：中等速度
-      ci: { rate: 0.73, pitch: 1.08 },
-      qu: { rate: 0.73, pitch: 1.08 },
-      // 古文：较慢，音调平稳
-      guwen: { rate: 0.68, pitch: 1.0 }
+      // 诗词类：较慢，音调稍高，更有韵律感
+      wujue: { rate: 0.72, pitch: 1.12 },
+      qijue: { rate: 0.72, pitch: 1.12 },
+      wulu: { rate: 0.7, pitch: 1.08 },
+      qilu: { rate: 0.7, pitch: 1.08 },
+      wugu: { rate: 0.68, pitch: 1.02 },
+      qigu: { rate: 0.68, pitch: 1.02 },
+      yuefu: { rate: 0.7, pitch: 1.05 },
+      xing: { rate: 0.7, pitch: 1.05 },
+      ge: { rate: 0.7, pitch: 1.05 },
+      // 词曲：中等速度，音调变化更丰富
+      ci: { rate: 0.71, pitch: 1.1 },
+      qu: { rate: 0.71, pitch: 1.1 },
+      // 古文：较慢，音调平稳，更有韵味
+      guwen: { rate: 0.65, pitch: 1.0 }
     };
-    return params[genre] || { rate: 0.72, pitch: 1.05 };
+    return params[genre] || { rate: 0.7, pitch: 1.05 };
   },
 
   // 获取最佳中文语音
   getBestChineseVoice() {
     const voices = window.speechSynthesis.getVoices();
-    // 优先选择本地高质量语音
-    const preferred = ['Microsoft Yaoyao', 'Microsoft Xiaoxiao', 'Google 普通话', 'Ting-Ting'];
+    // 优先选择本地高质量语音（更自然）
+    const preferred = [
+      'Microsoft Xiaoxiao',  // 微软晓晓（自然）
+      'Microsoft Yaoyao',    // 微软悠悠（自然）
+      'Google 普通话',       // Google中文
+      'Ting-Ting',           // Ting-Ting
+      'Microsoft Kangkang',  // 微软康康
+      'Microsoft Huihui'     // 微软慧慧
+    ];
     for (const name of preferred) {
       const voice = voices.find(v => v.name.includes(name));
       if (voice) return voice;
@@ -169,9 +181,18 @@ const Speech = {
     const voice = this.getBestChineseVoice();
     if (voice) utterance.voice = voice;
 
+    // 根据行内容调整语速（问句稍快，感叹句稍慢）
+    if (line.includes('？') || line.includes('?')) {
+      utterance.rate = params.rate * 0.95; // 问句稍慢
+    } else if (line.includes('！') || line.includes('!')) {
+      utterance.rate = params.rate * 1.05; // 感叹句稍快
+    }
+
     utterance.onend = utterance.onerror = () => {
       this._lineIdx++;
-      this._highlightTimer = setTimeout(() => this._speakNextLine(genre), 300);
+      // 行间停顿：诗歌分行需要更长停顿
+      const delay = this._lineIdx < this._lines.length ? 500 : 0;
+      this._highlightTimer = setTimeout(() => this._speakNextLine(genre), delay);
     };
 
     this.state = 1;
