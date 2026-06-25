@@ -36,7 +36,7 @@ const PoemFormatter = {
     const isExcl = flags.excl || false;
     const isQsplit = flags.qsplit || false;
     const isMerge = flags.merge || false;
-    const sep = isExcl ? /[。！\n]|(?<=……)/ : /[。\n]|(?<=……)/;
+    const sep = /\n/;
 
     // 绝句/律诗模式
     if (['wujue', 'qijue', 'wulu', 'qilu'].includes(genre)) {
@@ -49,9 +49,10 @@ const PoemFormatter = {
 
   // 词/曲格式
   formatCiQu(lines) {
-    const half = Math.floor(lines.length / 2);
+    const merged = this.mergeQuestionAnswer(lines);
+    const half = Math.floor(merged.length / 2);
     let html = '<div class="mode-ciqu"><div class="ciq-line">';
-    lines.forEach((line, i) => {
+    merged.forEach((line, i) => {
       if (i === half && half > 0) html += '<div class="ci-sep"></div>';
       if (i > 0 && i !== half) html += '<div class="ci-sep-inner"></div>';
       html += `<div class="ciq-seg">${this.escapeHtml(line.trim())}</div>`;
@@ -61,9 +62,10 @@ const PoemFormatter = {
 
   // 绝句/律诗格式
   formatPoetry(content, sep, isQsplit, title) {
-    const sentences = content.split(sep)
+    let sentences = content.split(sep)
       .filter(s => s.trim())
       .flatMap(s => isQsplit ? this.splitOnQuestion(s, title) : [s]);
+    sentences = this.mergeQuestionAnswer(sentences);
     return `<div class="mode-poetry"><div class="pblk">${
       sentences.map(l => `<div class="pl">${this.escapeHtml(l)}</div>`).join('')
     }</div></div>`;
@@ -71,11 +73,12 @@ const PoemFormatter = {
 
   // 乐府/歌行格式
   formatYuefu(content, sep, isQsplit, isMerge, title) {
-    const rawlines = content.split(sep).filter(l => l.trim()).flatMap(s => {
+    let rawlines = content.split(sep).filter(l => l.trim()).flatMap(s => {
       if (isQsplit) return this.splitOnQuestion(s, title);
       if (isMerge) return this.mergeShortSegments(s);
       return [s];
     });
+    rawlines = this.mergeQuestionAnswer(rawlines);
     return `<div class="mode-yuefu"><div class="pblk">${
       rawlines.map(l => `<div class="pl">${this.escapeHtml(l)}</div>`).join('')
     }</div></div>`;
@@ -94,6 +97,33 @@ const PoemFormatter = {
         merged.push(seg);
         i += 1;
       }
+    }
+    return merged;
+  },
+
+  // 合并自问自答（问句+答句在同一行，仅当合并后不超过15字）
+  mergeQuestionAnswer(lines) {
+    const merged = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i].trim();
+      // 检查当前行以？结尾，下一行以。或！结尾
+      if (/[？]$/.test(line) && i + 1 < lines.length) {
+        const nextLine = lines[i + 1].trim();
+        if (/[。！]$/.test(nextLine)) {
+          // 计算合并后的字数（不含标点）
+          const combined = line + nextLine;
+          const charCount = combined.replace(/[，。！？、；：""''《》……]/g, '').length;
+          // 只有合并后不超过15字才合并
+          if (charCount <= 15) {
+            merged.push(combined);
+            i += 2;
+            continue;
+          }
+        }
+      }
+      merged.push(line);
+      i++;
     }
     return merged;
   }

@@ -34,18 +34,19 @@ const Speech = {
     [/裴回/g, '徘徊'], [/火伴/g, '伙伴'],
     [/爱而不见/g, '薆而不现'], [/焜黄华叶衰/g, '焜黄花叶衰'],
     [/朝如青丝/g, '招如青丝'], [/朝露/g, '招露'], [/朝暮/g, '招暮'], [/今朝/g, '今招'],
-    [/朝辞/g, '招辞'], [/朝雨/g, '招雨'], [/朝发/g, '招发'],
-    [/(\S)不亦说乎/g, '$1不亦悦乎']
+    [/朝辞/g, '招辞'], [/朝雨/g, '招雨'], [/朝发/g, '招发']
   ],
 
   preprocessText(text) {
     let t = text;
-    t = t.replace(/[。！？]/g, '. ');
-    t = t.replace(/[，、；：]/g, ', ');
-    t = t.replace(/[""]/g, ' ').replace(/[""]/g, ' ');
-    t = t.replace(/[《》'']/g, ' ').replace(/——/g, ', ').replace(/[—―]/g, ' ');
-    t = t.replace(/[……\n]/g, '. ');
-    this.REPLACEMENTS.forEach(([re, to]) => { t = t.replace(re, to); });
+    t = t.replace(/[。！？……\n]/g, m => (m === '\n' || m === '……') ? '. ' : '. ')
+      .replace(/[，、；：]/g, ', ')
+      .replace(/[""《》''—―]/g, ' ')
+      .replace(/——/g, ', ');
+    const reps = this.REPLACEMENTS;
+    for (let i = 0, len = reps.length; i < len; i++) {
+      t = t.replace(reps[i][0], reps[i][1]);
+    }
     return t;
   },
 
@@ -217,9 +218,8 @@ const Speech = {
 
   normalizeForCompare(text) {
     return text
-      .replace(/[\s\u3000]+/g, '')
-      .replace(/[，。！？、；：""''《》——…\u2026]/g, '')
-      .replace(/[,.!?;:'"()\[\]{}<>]/g, '')
+      .replace(/[\s\u3000]/g, '')
+      .replace(/[，。！？、；：""''《》——…\u2026,.!?;:'"()\[\]{}<>]/g, '')
       .toLowerCase();
   },
 

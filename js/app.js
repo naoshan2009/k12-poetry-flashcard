@@ -71,7 +71,7 @@ const App = {
         <div style="font-size:40px;margin-bottom:12px">❌</div>
         <p>无法加载诗文数据</p>
         <p style="font-size:11px;margin-top:8px">错误: ${e.message}</p>
-        <p style="font-size:11px;margin-top:8px">请确保通过 http://localhost:9876 访问</p>
+        <p style="font-size:11px;margin-top:8px">请确保通过 http://localhost:9877 访问</p>
       `;
       return false;
     }
@@ -93,7 +93,14 @@ const App = {
   },
 
   resetAllFilters() {
-    ['stage', 'genre', 'dynasty'].forEach(t => this.setFilter(t, ALL));
+    this.filters.stage = ALL;
+    this.filters.genre = ALL;
+    this.filters.dynasty = ALL;
+    UI.setFilterTagState('stage', ALL);
+    UI.setFilterTagState('genre', ALL);
+    UI.setFilterTagState('dynasty', ALL);
+    UI.updateFilterSummary(this.filters);
+
     const ts = $('timelineStart'); const te = $('timelineEnd'); if (ts) ts.value = 0; if (te) te.value = 11;
     if (ts) ts.dispatchEvent(new Event('input'));
 
@@ -146,9 +153,10 @@ const App = {
 
     const p = this.poems[this.currentIndex];
     const lines = p.c.split('\n').filter(l => l.trim());
+    const esc = PoemFormatter.escapeHtml;
     const hintHtml = lines.map((line, i) => {
-      const first = line.charAt(0);
-      const rest = line.slice(1);
+      const first = esc(line.charAt(0));
+      const rest = esc(line.slice(1));
       return '<div class="recite-line" data-idx="' + i + '">' +
         '<span class="recite-char">' + first + '</span>' +
         '<span class="recite-hidden">' + rest + '</span>' +
@@ -175,10 +183,6 @@ const App = {
       delete pt.dataset.reciteSaved;
       pt.scrollTop = 0;
     }
-  },
-
-  revealPoem() {
-    this.hideReciteOverlay();
   },
 
   revealAllLines() {
@@ -241,15 +245,12 @@ const App = {
     const pt = $('poemText');
     if (!pt) return;
 
-    const p = this.poems[this.currentIndex];
-    const origChars = p.c.replace(/[\s\n]+/g, '').split('');
-
     let html = '<div class="recite-result">';
     html += '<div class="recite-score">得分: <b>' + result.score + '%</b> (' + result.correct + '/' + result.total + ')</div>';
     html += '<div class="recite-detail">';
     result.details.forEach(d => {
       const cls = d.match ? 'correct' : 'wrong';
-      html += '<span class="recite-char-result ' + cls + '">' + d.char + '</span>';
+      html += '<span class="recite-char-result ' + cls + '">' + PoemFormatter.escapeHtml(d.char) + '</span>';
     });
     html += '</div>';
     html += '<div class="recite-actions">';
@@ -270,16 +271,23 @@ const App = {
   },
 
   applyFilters() {
-    this.poems = this.allPoems.filter(p => {
-      if (this.filters.stage !== ALL && p.s !== this.filters.stage) return false;
-      if (this.filters.genre !== ALL && p.g !== this.filters.genre) return false;
-      if (this.filters.dynasty !== ALL && (Array.isArray(this.filters.dynasty) ? !this.filters.dynasty.includes(p.d) : p.d !== this.filters.dynasty)) return false;
-      if (this.favMode && !isFavorite(p)) return false;
-      if (this.mistakeMode && !this.mistakes.has(`${p.t}|${p.a}`)) return false;
-      return true;
-    });
+    const f = this.filters;
+    const favM = this.favMode;
+    const mistM = this.mistakeMode;
+    const mistakes = this.mistakes;
 
-    if (this.poems.length === 0) {
+    const filtered = [];
+    for (let i = 0, len = this.allPoems.length; i < len; i++) {
+      const p = this.allPoems[i];
+      if (f.stage !== ALL && p.s !== f.stage) continue;
+      if (f.genre !== ALL && p.g !== f.genre) continue;
+      if (f.dynasty !== ALL && (Array.isArray(f.dynasty) ? !f.dynasty.includes(p.d) : p.d !== f.dynasty)) continue;
+      if (favM && !isFavorite(p)) continue;
+      if (mistM && !mistakes.has(`${p.t}|${p.a}`)) continue;
+      filtered.push(p);
+    }
+
+    if (filtered.length === 0) {
       UI.hideElement('cardArea');
       UI.hideElement('btnArea');
       $('emptyMsg').classList.add('show');
@@ -290,11 +298,8 @@ const App = {
     UI.showElement('btnArea');
     $('emptyMsg').classList.remove('show');
 
-    this.poems = SRS.sortQueueBySRS(this.poems);
-
-    if (this.randomMode) {
-      this.shuffle(this.poems);
-    }
+    this.poems = SRS.sortQueueBySRS(filtered);
+    if (this.randomMode) this.shuffle(this.poems);
 
     this.currentIndex = 0;
     this.stats = { again: 0, hard: 0, good: 0, easy: 0 };
@@ -317,23 +322,29 @@ const App = {
     }
 
     const p = this.poems[this.currentIndex];
-    const stageLabel = STAGE_LABELS[p.s];
+    const stageLabel = STAGE_LABELS[p.s] || p.s;
+    const genreLabel = GENRE_LABELS[p.g] || p.g;
+    const sealChar = SEAL_MAP[p.g] || '诗';
+    const srsStatus = SRS.getPoemStatus(p);
 
     const fields = [
-      [$('poemTitle'), 'textContent', p.t],
-      [$('poemAuthor'), 'textContent', p.a],
-      [$('poemDynasty'), 'textContent', p.d],
-      [$('poemGenreLabel'), 'textContent', GENRE_LABELS[p.g] || p.g],
-      [$('sealText'), 'textContent', SEAL_MAP[p.g] || '诗'],
-      [$('stageBadge'), 'textContent', stageLabel && stageLabel !== '全部' ? stageLabel : p.s],
-      [$('dynastyBadge'), 'textContent', p.d],
-      [$('backTitle'), 'textContent', p.t],
-      [$('backAuthor'), 'textContent', `${p.a} · ${p.d}`]
+      [$('poemTitle'), p.t],
+      [$('poemAuthor'), p.a],
+      [$('poemDynasty'), p.d],
+      [$('poemGenreLabel'), genreLabel],
+      [$('sealText'), sealChar],
+      [$('stageBadge'), stageLabel !== '全部' ? stageLabel : p.s],
+      [$('dynastyBadge'), p.d],
+      [$('backTitle'), p.t],
     ];
 
-    for (const [el, prop, val] of fields) {
-      if (el) el[prop] = val;
+    for (let i = 0, len = fields.length; i < len; i++) {
+      const el = fields[i][0];
+      if (el) el.textContent = fields[i][1];
     }
+
+    const backAuthor = $('backAuthor');
+    if (backAuthor) backAuthor.textContent = p.a + ' · ' + p.d;
 
     let poemHtml = PoemFormatter.format(p.c, p.g, p.t, {
       excl: p.excl,
@@ -354,43 +365,13 @@ const App = {
       pt.scrollTop = 0;
     }
 
-    const aw = $('annotationWrapper');
-    const aout = $('annotationOuter');
-    if (aw) {
-      aw.innerHTML = UI.renderAnnotation(p) || '<div class="annotation-area"><div class="annotation-toggle">📖 审音与朗读</div><div class="annotation-content"><div class="ann-section"><div style="padding:8px 12px;font-size:11px;color:var(--ink-muted)">暂无审音与朗读信息</div></div></div></div>';
-      if (aout) aout.style.display = '';
-      aw.querySelectorAll('.annotation-content').forEach(el => el.classList.remove('show'));
-      aw.onclick = (e) => {
-        const t = e.target;
-        const area = t.closest('.annotation-area');
-        if (!area) return;
-        const content = area.querySelector('.annotation-content');
-        if (content) content.classList.toggle('show');
-      };
-    }
+    this._renderAnnotation(p);
 
     const badge = $('stageBadge');
-    if (badge) {
-      const srsStatus = SRS.getPoemStatus(p);
-      badge.style.borderColor = srsStatus.color;
-    }
+    if (badge) badge.style.borderColor = srsStatus.color;
 
     const cd = $('reviewCountdown');
-    if (cd) {
-      const srsState = getPoemSRSState(p);
-      const now = Date.now();
-      if (srsState.interval === 0) {
-        cd.textContent = '';
-      } else if (now >= srsState.nextReview) {
-        cd.textContent = '📖 待复习';
-      } else {
-        const diff = srsState.nextReview - now;
-        const mins = Math.ceil(diff / 60000);
-        if (mins < 60) cd.textContent = '⏱ ' + mins + '分钟后复习';
-        else if (mins < 1440) cd.textContent = '⏱ ' + Math.ceil(mins / 60) + '小时后复习';
-        else cd.textContent = '⏱ ' + Math.ceil(mins / 1440) + '天后复习';
-      }
-    }
+    if (cd) cd.textContent = this._getCountdownText(p);
 
     const inner = $('cardInner');
     if (inner) inner.classList.remove('flipped');
@@ -401,6 +382,33 @@ const App = {
 
     const srsBtns = $('srsButtons');
     if (srsBtns) srsBtns.querySelectorAll('button').forEach(b => b.disabled = false);
+  },
+
+  _renderAnnotation(p) {
+    const aw = $('annotationWrapper');
+    const aout = $('annotationOuter');
+    if (!aw) return;
+    aw.innerHTML = UI.renderAnnotation(p) || '<div class="annotation-area"><div class="annotation-toggle">📖 审音与朗读</div><div class="annotation-content"><div class="ann-section"><div style="padding:8px 12px;font-size:11px;color:var(--ink-muted)">暂无审音与朗读信息</div></div></div></div>';
+    if (aout) aout.style.display = '';
+    aw.querySelectorAll('.annotation-content').forEach(el => el.classList.remove('show'));
+    aw.onclick = (e) => {
+      const area = e.target.closest('.annotation-area');
+      if (!area) return;
+      const content = area.querySelector('.annotation-content');
+      if (content) content.classList.toggle('show');
+    };
+  },
+
+  _getCountdownText(p) {
+    const srsState = getPoemSRSState(p);
+    if (srsState.interval === 0) return '';
+    const now = Date.now();
+    if (now >= srsState.nextReview) return '📖 待复习';
+    const diff = srsState.nextReview - now;
+    const mins = Math.ceil(diff / 60000);
+    if (mins < 60) return '⏱ ' + mins + '分钟后复习';
+    if (mins < 1440) return '⏱ ' + Math.ceil(mins / 60) + '小时后复习';
+    return '⏱ ' + Math.ceil(mins / 1440) + '天后复习';
   },
 
   flipCard() {
@@ -434,10 +442,10 @@ const App = {
     }
 
     const quality = level === 'again' ? 0 : level === 'hard' ? 1 : level === 'good' ? 2 : 3;
+    const ratedPoem = this.poems[this.currentIndex];
     this.poems = SRS.processRating(this.poems, this.currentIndex, quality);
     
-    // Update cumulative statistics
-    updateStatsOnRate(this.poems[this.currentIndex] || this.poems[0], level);
+    updateStatsOnRate(ratedPoem, level);
 
     if (this.currentIndex >= this.poems.length) {
       this.showComplete();
@@ -453,6 +461,11 @@ const App = {
     const elapsed = this.studyStartTime ? Math.round((Date.now() - this.studyStartTime) / 1000) : 0;
     UI.showComplete(this.stats, elapsed);
     updateStudyTime(elapsed);
+    const mastery = getMasteryRate(this.allPoems);
+    const rate = mastery.learned > 0
+      ? Math.round(mastery.mastered / mastery.total * 100)
+      : Math.min(Math.round((this.stats.mastered || 0) / this.allPoems.length * 100), 100);
+    updateDailyRate(rate);
     clearProgress();
   },
 
@@ -497,26 +510,28 @@ const App = {
     const q = si ? si.value.trim().toLowerCase() : '';
     if (!this.allPoems.length) return;
 
+    this.searchQuery = q;
+
     if (!q) {
-      this.searchQuery = '';
       this.applyFilters();
       return;
     }
 
-    this.searchQuery = q;
-
-    const matches = this.allPoems.filter(p =>
-      p.t.toLowerCase().includes(q) || p.a.toLowerCase().includes(q) || p.c.toLowerCase().includes(q) ||
-      (p.ann && p.ann.toLowerCase().includes(q))
-    );
+    const matches = [];
+    for (let i = 0, len = this.allPoems.length; i < len; i++) {
+      const p = this.allPoems[i];
+      if (p.t.toLowerCase().includes(q) || p.a.toLowerCase().includes(q) ||
+          p.c.toLowerCase().includes(q) || (p.ann && p.ann.toLowerCase().includes(q))) {
+        matches.push(p);
+      }
+    }
 
     if (!matches.length) {
       UI.showToast('未找到匹配的诗文');
       return;
     }
 
-    this.poems = matches;
-    this.poems = SRS.sortQueueBySRS(this.poems);
+    this.poems = SRS.sortQueueBySRS(matches);
     if (this.randomMode) this.shuffle(this.poems);
 
     this.currentIndex = 0;
@@ -637,6 +652,52 @@ const App = {
       } catch (err) {
         console.error('CSV parse error:', err);
         UI.showToast(`CSV解析失败：${err.message}`);
+      }
+    };
+    reader.readAsText(file);
+  },
+
+  importOldHTML(file) {
+    if (!file || file.size > 10 * 1024 * 1024) {
+      UI.showToast('文件过大或无效（最大10MB）');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => UI.showToast('文件读取失败');
+    reader.onload = e => {
+      try {
+        const htmlText = e.target.result;
+        const imported = importOldHTML(htmlText);
+
+        if (imported.length > 0) {
+          const existing = new Set(this.allPoems.map(p => `${p.t}|${p.a}`));
+          let added = 0;
+
+          for (const p of imported) {
+            if (!existing.has(`${p.t}|${p.a}`)) {
+              this.allPoems.push(p);
+              existing.add(`${p.t}|${p.a}`);
+              added++;
+            }
+          }
+
+          if (added > 0) {
+            $('poemCount').textContent = `${this.allPoems.length}篇`;
+            $('welcomeCount').textContent = `${this.allPoems.length}篇`;
+            UI.initDynastyFilters(this.allPoems);
+            this.bindAllFilterTags();
+            this.applyFilters();
+            UI.showToast(`从旧版导入 ${imported.length} 篇，新增 ${added} 篇`);
+          } else {
+            UI.showToast('导入完成（全部已存在，无新增）');
+          }
+        } else {
+          UI.showToast('未识别到有效的诗文数据');
+        }
+      } catch (err) {
+        console.error('Old HTML parse error:', err);
+        UI.showToast(`解析失败：${err.message}`);
       }
     };
     reader.readAsText(file);
@@ -843,7 +904,7 @@ const App = {
     update();
   },
 
-    bindKeyboard() {
+  bindKeyboard() {
     document.onkeydown = e => {
       if (e.ctrlKey && e.key === 'f') {
         e.preventDefault();
@@ -862,7 +923,7 @@ const App = {
       }
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
-      if (e.key === ' ' || e.key === 'Space') {
+      if (e.key === ' ') {
         e.preventDefault();
         Speech.stop();
         this.flipCard();
@@ -958,10 +1019,7 @@ function showStats() {
   const stats = loadStats();
   const weakPoems = getWeakPoems(App.allPoems, 10);
   
-  const hours = Math.floor(stats.totalTime / 3600);
-  const mins = Math.floor((stats.totalTime % 3600) / 60);
-  const timeStr = hours > 0 ? hours + '时' + mins + '分' : mins + '分';
-  
+  const timeStr = formatTime(stats.totalTime);
   setTxt('statsTotalTime', timeStr);
   setTxt('statsSessions', stats.sessions);
   setTxt('statsMastered', stats.mastered);
@@ -979,79 +1037,118 @@ function showStats() {
   } else {
     weakList.innerHTML = weakPoems.map(function(item) {
       return '<div class="weak-item">' +
-        '<div><span class="weak-item-title">' + item.poem.t + '</span> <span class="weak-item-author">' + item.poem.a + '</span></div>' +
+        '<div><span class="weak-item-title">' + PoemFormatter.escapeHtml(item.poem.t) + '</span> <span class="weak-item-author">' + PoemFormatter.escapeHtml(item.poem.a) + '</span></div>' +
         '<span class="weak-item-count">掌握度: ' + item.repetitions + '/5</span>' +
         '</div>';
     }).join('');
   }
 
-  const heatmap = $('heatmapWrap');
-  if (heatmap) {
-    const studyDates = stats.studyDates || {};
-    const today = new Date();
-    let cells = '';
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
-      const count = studyDates[key] || 0;
-      const lvl = count === 0 ? '' : count <= 2 ? 'l1' : count <= 4 ? 'l2' : count <= 7 ? 'l3' : 'l4';
-      cells += '<div class="heatmap-cell ' + lvl + '" title="' + key + ': ' + count + '次"></div>';
-    }
-    heatmap.innerHTML = cells;
-  }
-
+  renderHeatmap(stats);
   const mf = $('masteryFill');
   if (mf) mf.style.width = rate + '%';
-
-  const tc = $('trendChart');
-  if (tc) {
-    const studyDates = stats.studyDates || {};
-    const days = [];
-    const today = new Date();
-    let cumMastered = 0;
-    let cumTotal = 0;
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
-      const count = studyDates[key] || 0;
-      if (count > 0) {
-        cumMastered += Math.round(count * rate / 100);
-        cumTotal += count;
-      }
-      const dayRate = cumTotal > 0 ? Math.min(Math.round(cumMastered / cumTotal * 100), 100) : 0;
-      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: dayRate, hasStudy: count > 0 });
-    }
-
-    const w = 280, h = 70, pad = 20;
-    const points = days.map((d, i) => {
-      const x = pad + (i / 29) * (w - pad * 2);
-      const y = h - pad - (d.rate / 100) * (h - pad * 2);
-      return { x, y, label: d.label, rate: d.rate, hasStudy: d.hasStudy };
-    });
-
-    const pathD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
-    const areaD = pathD + ' L' + points[points.length - 1].x.toFixed(1) + ',' + (h - pad) + ' L' + points[0].x.toFixed(1) + ',' + (h - pad) + ' Z';
-
-    let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '">';
-    svg += '<defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cinnabar)"/><stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0"/></linearGradient></defs>';
-    svg += '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" class="trend-grid"/>';
-    svg += '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" class="trend-grid"/>';
-    svg += '<path d="' + areaD + '" class="trend-area"/>';
-    svg += '<path d="' + pathD + '" class="trend-line"/>';
-    points.forEach(p => {
-      if (p.hasStudy) svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" class="trend-dot"/>';
-    });
-    svg += '<text x="' + pad + '" y="' + (h - 4) + '" class="trend-label">' + points[0].label + '</text>';
-    svg += '<text x="' + (w - pad) + '" y="' + (h - 4) + '" class="trend-label" text-anchor="end">' + points[points.length - 1].label + '</text>';
-    svg += '<text x="' + pad + '" y="' + (pad - 4) + '" class="trend-label">100%</text>';
-    svg += '<text x="' + pad + '" y="' + (h / 2 + 4) + '" class="trend-label">50%</text>';
-    svg += '</svg>';
-    tc.innerHTML = svg;
-  }
+  renderTrendChart(stats, rate);
   
   $('statsModal').classList.add('show');
+}
+
+function formatTime(totalSeconds) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  if (hours > 0) return hours + '时' + mins + '分';
+  if (mins > 0) return mins + '分' + secs + '秒';
+  return secs + '秒';
+}
+
+function renderHeatmap(stats) {
+  const heatmap = $('heatmapWrap');
+  if (!heatmap) return;
+  const studyDates = stats.studyDates || {};
+  const today = new Date();
+  let cells = '';
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const count = studyDates[key] || 0;
+    const lvl = count === 0 ? '' : count <= 2 ? 'l1' : count <= 4 ? 'l2' : count <= 7 ? 'l3' : 'l4';
+    cells += '<div class="heatmap-cell ' + lvl + '" title="' + key + ': ' + count + '次"></div>';
+  }
+  heatmap.innerHTML = cells;
+}
+
+function renderTrendChart(stats, rate) {
+  const tc = $('trendChart');
+  if (!tc) return;
+  const dailyRates = stats.dailyRates || {};
+  const today = new Date();
+  const days = [];
+  
+  // Find the last known rate for interpolation
+  let lastKnownRate = 0;
+  
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const storedRate = dailyRates[key];
+    
+    if (storedRate !== undefined) {
+      lastKnownRate = storedRate;
+      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: storedRate, hasData: true });
+    } else {
+      // Use last known rate for days without data (flat line)
+      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: lastKnownRate, hasData: false });
+    }
+  }
+  
+  // If no daily rates stored, fall back to estimation
+  if (Object.keys(dailyRates).length === 0) {
+    const studyDates = stats.studyDates || {};
+    let cumRate = 0;
+    const totalSessions = days.reduce((s, d) => s + (studyDates[d.label] || 0), 0);
+    const step = totalSessions > 0 ? rate / totalSessions : 0;
+    
+    for (let i = 0; i < days.length; i++) {
+      const d = days[i];
+      const key = new Date(today);
+      key.setDate(key.getDate() - (29 - i));
+      const dateKey = key.toISOString().slice(0, 10);
+      const count = studyDates[dateKey] || 0;
+      if (count > 0) cumRate = Math.min(cumRate + count * step, rate);
+      d.rate = Math.round(cumRate);
+    }
+  }
+
+  const w = 280, h = 70, pad = 20;
+  const points = days.map((d, i) => ({
+    x: pad + (i / 29) * (w - pad * 2),
+    y: h - pad - (d.rate / 100) * (h - pad * 2),
+    label: d.label, rate: d.rate, hasData: d.hasData
+  }));
+
+  let pathD = 'M' + points[0].x.toFixed(1) + ',' + points[0].y.toFixed(1);
+  for (let i = 1; i < points.length; i++) {
+    pathD += ' L' + points[i].x.toFixed(1) + ',' + points[i].y.toFixed(1);
+  }
+  const areaD = pathD + ' L' + points[points.length - 1].x.toFixed(1) + ',' + (h - pad) + ' L' + points[0].x.toFixed(1) + ',' + (h - pad) + ' Z';
+
+  let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '">';
+  svg += '<defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cinnabar)"/><stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0"/></linearGradient></defs>';
+  svg += '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+  svg += '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+  svg += '<path d="' + areaD + '" class="trend-area"/>';
+  svg += '<path d="' + pathD + '" class="trend-line"/>';
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (p.hasData) svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" class="trend-dot"/>';
+  }
+  svg += '<text x="' + pad + '" y="' + (h - 4) + '" class="trend-label">' + points[0].label + '</text>';
+  svg += '<text x="' + (w - pad) + '" y="' + (h - 4) + '" class="trend-label" text-anchor="end">' + points[points.length - 1].label + '</text>';
+  svg += '<text x="' + pad + '" y="' + (pad - 4) + '" class="trend-label">100%</text>';
+  svg += '<text x="' + pad + '" y="' + (h / 2 + 4) + '" class="trend-label">50%</text>';
+  svg += '</svg>';
+  tc.innerHTML = svg;
 }
 
 function hideStats() {

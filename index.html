@@ -9,9 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon-192.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/styles.css">
   <script>
     (function(){
@@ -42,6 +40,7 @@
     <button class="icon-btn" onclick="showStats()" title="学习统计" aria-label="学习统计">📊</button>
     <span class="bar-sep">|</span>
     <button class="icon-btn" id="homeBtn" onclick="goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
+    <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色/浅色" aria-label="切换主题">🌙</button>
     <button class="icon-btn mode-btn" id="autoDarkBtn" onclick="UI.toggleAutoDark()" title="定时深色 (18-7)" aria-label="定时深色">⏰</button>
     <button class="icon-btn" onclick="showHelp()" title="快捷键帮助" aria-label="帮助">❓</button>
   </div>
@@ -268,6 +267,8 @@
         <button class="util-btn" onclick="exportAnki()">📋 导出Anki</button>
         <button class="util-btn" onclick="document.getElementById('backupInput2').click()">📥 导入备份</button>
         <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
+        <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">📂 导入旧版HTML</button>
+        <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
       </div>
       <button class="modal-close" onclick="hideStats()">关闭</button>
     </div>

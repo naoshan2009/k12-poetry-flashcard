@@ -37,11 +37,7 @@ const UI = {
   toggleTheme() {
     this.isDark = !this.isDark;
     this.applyTheme();
-    if (this.autoDark) {
-      localStorage.setItem('k12_theme', this.isDark ? 'dark' : 'light');
-    } else {
-      localStorage.setItem('k12_theme', this.isDark ? 'dark' : 'light');
-    }
+    localStorage.setItem('k12_theme', this.isDark ? 'dark' : 'light');
   },
 
   toggleAutoDark() {
@@ -99,7 +95,8 @@ const UI = {
 
   applyTheme() {
     document.documentElement.classList.toggle('dark', this.isDark);
-    setTxt('themeToggle', this.isDark ? '☀️' : '🌙');
+    const btn = $('themeToggle');
+    if (btn) btn.textContent = this.isDark ? '☀️' : '🌙';
   },
 
   toastTimer: null,
@@ -127,7 +124,7 @@ const UI = {
     }
     clearTimeout(this._filterAutoTimer);
     if (this.filterPanelOpen) {
-      this._filterAutoTimer = setTimeout(() => this.toggleFilterPanel(), 10000);
+      this._filterAutoTimer = setTimeout(() => this.toggleFilterPanel(), 30000);
     }
   },
 
@@ -300,61 +297,10 @@ const UI = {
     });
   },
 
-  // 渲染注释（支持JSON和HTML两种格式）
   renderAnnotation(poem) {
-    // 优先使用有实际内容的HTML格式
     if (poem.ann) {
       return poem.ann.replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
     }
-    // 回退到JSON格式（仅当有实际数据时）
-    if (poem.annotations && (
-      (poem.annotations.pronunciation && poem.annotations.pronunciation.length > 0) ||
-      poem.annotations.reading
-    )) {
-      return this.renderJsonAnnotation(poem.annotations);
-    }
     return '';
-  },
-
-  // 渲染JSON格式注释
-  renderJsonAnnotation(annotations) {
-    let html = '';
-
-    // 审音标注
-    if (annotations.pronunciation && annotations.pronunciation.length > 0) {
-      html += `<div class="ann-section">`;
-      html += `<div class="ann-section-title">📝 审音标注</div>`;
-      annotations.pronunciation.forEach(item => {
-        html += `<div class="ann-item">`;
-        html += `<div class="ann-char">${item.char}</div>`;
-        html += `<div class="ann-pinyin">${item.pinyin}</div>`;
-        html += `<div class="ann-note">${item.note}</div>`;
-        html += `</div>`;
-      });
-      html += `</div>`;
-    }
-
-    // 朗读提示
-    if (annotations.reading) {
-      html += `<div class="ann-section">`;
-      html += `<div class="ann-section-title">🎤 朗读提示</div>`;
-      html += `<div class="langdu-header">`;
-      if (annotations.reading.mood) {
-        html += `<span class="mood">${annotations.reading.mood}</span> `;
-      }
-      if (annotations.reading.speed) {
-        html += `<span class="speed">${annotations.reading.speed}</span>`;
-      }
-      html += `</div>`;
-      if (annotations.reading.text) {
-        html += `<div class="langdu-text">${annotations.reading.text}</div>`;
-      }
-      if (annotations.reading.notes) {
-        html += `<div class="ann-explain">${annotations.reading.notes}</div>`;
-      }
-      html += `</div>`;
-    }
-
-    return html ? `<div class="annotation-area"><div class="annotation-toggle">📖 审音与朗读</div><div class="annotation-content">${html}</div></div>` : '';
   }
 };

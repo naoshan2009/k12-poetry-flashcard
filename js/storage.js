@@ -1,16 +1,21 @@
 // ==================== STORAGE ====================
 let saveTimer = null;
+let pendingSaveData = null;
 
 const saveProgress = (poems, currentIndex, stats) => {
+  pendingSaveData = { poems, currentIndex, stats };
   if (saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
+    if (!pendingSaveData) return;
+    const { poems: p, currentIndex: ci, stats: s } = pendingSaveData;
+    pendingSaveData = null;
     try {
       const data = {
         version: 2,
-        poems: poems.slice(currentIndex),
+        poems: p.slice(ci),
         currentIndex: 0,
-        stats,
+        stats: s,
         timestamp: Date.now()
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -62,9 +67,30 @@ const _flushSRSStates = () => {
     _srsDirty = false;
   } catch (e) {
     console.warn('Failed to save SRS states:', e);
-    if (e.name === 'QuotaExceededError') {
-      _srsCache = {};
-      _srsDirty = false;
+    if (e.name === 'QuotaExceededError' && _srsCache) {
+      const keys = Object.keys(_srsCache);
+      if (keys.length > 50) {
+        const now = Date.now();
+        const sorted = keys.sort((a, b) => {
+          const sa = _srsCache[a] || {};
+          const sb = _srsCache[b] || {};
+          return (sa.nextReview || 0) - (sb.nextReview || 0);
+        });
+        const removeCount = Math.ceil(keys.length * 0.3);
+        for (let i = 0; i < removeCount; i++) {
+          delete _srsCache[sorted[i]];
+        }
+        try {
+          localStorage.setItem(SRS_STORAGE_KEY, JSON.stringify(_srsCache));
+          _srsDirty = false;
+        } catch (_) {
+          _srsCache = {};
+          _srsDirty = false;
+        }
+      } else {
+        _srsCache = {};
+        _srsDirty = false;
+      }
     }
   }
 };
@@ -142,11 +168,15 @@ const loadStats = () => {
         sessions: d.sessions || 0,
         mastered: d.mastered || 0,
         reviewed: d.reviewed || 0,
-        weakPoems: d.weakPoems || {}
+        weakPoems: d.weakPoems || {},
+        streak: d.streak || 0,
+        studyDates: d.studyDates || {},
+        dailyRates: d.dailyRates || {},
+        lastStudyDate: d.lastStudyDate || null
       };
     }
   } catch (e) {}
-  return { totalTime: 0, sessions: 0, mastered: 0, reviewed: 0, weakPoems: {} };
+  return { totalTime: 0, sessions: 0, mastered: 0, reviewed: 0, weakPoems: {}, streak: 0, studyDates: {}, dailyRates: {}, lastStudyDate: null };
 };
 
 const saveStats = (stats) => {
@@ -194,19 +224,15 @@ const updateStudyTime = (seconds) => {
   saveStats(stats);
 };
 
-const _readSRSFromStorage = () => {
-  try {
-    const d = JSON.parse(localStorage.getItem(SRS_STORAGE_KEY));
-    return d && typeof d === 'object' ? d : {};
-  } catch (e) {
-    return {};
-  }
+const updateDailyRate = (rate) => {
+  const stats = loadStats();
+  const today = new Date().toISOString().slice(0, 10);
+  if (!stats.dailyRates) stats.dailyRates = {};
+  stats.dailyRates[today] = rate;
+  saveStats(stats);
 };
 
-const _getSRSData = () => {
-  if (_srsCache && Object.keys(_srsCache).length > 0) return _srsCache;
-  return _readSRSFromStorage();
-};
+const _getSRSData = () => loadSRSStates();
 
 const getTodayReviewCount = () => {
   const states = _getSRSData();
@@ -286,6 +312,131 @@ const importAllData = (jsonStr) => {
   return keys;
 };
 
+// 旧版单文件HTML数据导入
+const importOldHTML = (htmlText) => {
+  const poems = [];
+
+  // 尝试从 <textarea id="poemData"> 提取
+  const taMatch = htmlText.match(/<textarea[^>]*id=["']poemData["'][^>]*>([\s\S]*?)<\/textarea>/i);
+  if (taMatch) {
+    const extracted = _parseOldPoemData(taMatch[1]);
+    poems.push(...extracted);
+  }
+
+  // 尝试从 <script> 中提取 poems 变量
+  if (poems.length === 0) {
+    const scriptMatches = htmlText.match(/<script[^>]*>([\s\S]*?)<\/script>/gi) || [];
+    for (const scriptTag of scriptMatches) {
+      const scriptContent = scriptTag.replace(/<\/?script[^>]*>/gi, '');
+
+      // 匹配 poems = [...] 或 var poems = [...] 或 const P = [...] 等
+      const arrMatch = scriptContent.match(/(?:var|let|const)?\s*(?:poems|P)\s*=\s*\[([\s\S]*?)\]\s*;/);
+      if (arrMatch) {
+        const extracted = _parseOldPoemData('[' + arrMatch[1] + ']');
+        poems.push(...extracted);
+        break;
+      }
+
+      // 匹配 poems.push({...}) 模式
+      const pushMatches = scriptContent.matchAll(/poems\.push\(\s*\{([^}]+)\}\s*\)/g);
+      for (const pm of pushMatches) {
+        const obj = _parseOldPoemObj('{' + pm[1] + '}');
+        if (obj && obj.t && obj.a) poems.push(obj);
+      }
+
+      if (poems.length > 0) break;
+    }
+  }
+
+  // 尝试从内联JS对象直接提取（{t:'...',a:'...'} 格式）
+  if (poems.length === 0) {
+    const extracted = _parseOldPoemData(htmlText);
+    poems.push(...extracted);
+  }
+
+  return poems;
+};
+
+// 解析旧版诗文数据（支持JS对象字面量和JSON混合格式）
+const _parseOldPoemData = (text) => {
+  const poems = [];
+
+  // 先尝试JSON解析（兼容JSON数组）
+  try {
+    const arr = JSON.parse(text);
+    if (Array.isArray(arr)) {
+      for (const item of arr) {
+        const p = _normalizeOldPoem(item);
+        if (p) poems.push(p);
+      }
+      return poems;
+    }
+  } catch (e) {
+    // 不是JSON，继续尝试JS对象格式
+  }
+
+  // JS对象字面量格式：{t:'标题',a:'作者',...} 或 {t:"标题",a:"作者",...}
+  const objRegex = /\{[^{}]*t\s*:\s*(?:'[^']*'|"[^"]*")[^{}]*\}/g;
+  let match;
+  while ((match = objRegex.exec(text)) !== null) {
+    const obj = _parseOldPoemObj(match[0]);
+    if (obj && obj.t && obj.a) poems.push(obj);
+  }
+
+  return poems;
+};
+
+// 解析单个旧版JS对象字面量
+const _parseOldPoemObj = (str) => {
+  const result = {};
+  // 匹配 key:'value' 或 key:"value" 或 key:value
+  const propRegex = /(\w+)\s*:\s*(?:'([^']*?)'|"([^"]*?)"|([\w.]+))/g;
+  let m;
+  while ((m = propRegex.exec(str)) !== null) {
+    const key = m[1];
+    const val = m[2] || m[3] || m[4] || '';
+    if (['t', 'a', 'g', 'd', 's', 'c', 'ann'].includes(key)) {
+      result[key] = val;
+    } else if (key === 'title') {
+      result.t = val;
+    } else if (key === 'author') {
+      result.a = val;
+    } else if (key === 'genre') {
+      result.g = val;
+    } else if (key === 'dynasty') {
+      result.d = val;
+    } else if (key === 'stage') {
+      result.s = val;
+    } else if (key === 'content') {
+      result.c = val;
+    } else if (key === 'qsplit' || key === 'excl' || key === 'merge') {
+      result[key] = val === 'true' || val === true;
+    }
+  }
+  return _normalizeOldPoem(result);
+};
+
+// 标准化旧版诗文数据格式
+const _normalizeOldPoem = (p) => {
+  if (!p) return null;
+  const t = p.t || p.title || '';
+  const a = p.a || p.author || '';
+  if (!t || !a) return null;
+
+  return {
+    t: t,
+    a: a,
+    g: p.g || p.genre || 'wujue',
+    d: p.d || p.dynasty || '未知',
+    s: p.s || p.stage || 'primary',
+    c: p.c || p.content || '',
+    ann: p.ann || '',
+    qsplit: p.qsplit === true,
+    excl: p.excl === true,
+    merge: p.merge === true
+  };
+};
+
 const downloadFile = (content, filename, type) => {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
@@ -301,8 +452,56 @@ const downloadFile = (content, filename, type) => {
 const exportAnkiFormat = (allPoems) => {
   const lines = allPoems.map(p => {
     const front = p.t + '（' + p.a + '）';
-    const back = p.c.replace(/\n/g, '<br>') + '<br><br><small>' + (GENRE_LABELS[p.g] || p.g) + ' · ' + p.d + '</small>';
+    let back = p.c.replace(/\n/g, '<br>');
+    
+    // Add annotation if available
+    if (p.ann) {
+      const annText = extractAnnotationText(p.ann);
+      if (annText) {
+        back += '<br><hr style="margin:8px 0;border:none;border-top:1px solid #ccc">' + annText;
+      }
+    }
+    
+    back += '<br><br><small>' + (GENRE_LABELS[p.g] || p.g) + ' · ' + p.d + '</small>';
     return front + '\t' + back;
   });
   return lines.join('\n');
+};
+
+const extractAnnotationText = (annHtml) => {
+  if (!annHtml) return '';
+  
+  // Decode HTML entities
+  let html = annHtml.replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  
+  // Extract pronunciation notes (审音标注)
+  const pronRegex = /<span class='ann-char'>([^<]+)<\/span><span class='ann-pinyin'>([^<]+)<\/span><span class='ann-note'>([^<]+)<\/span>/g;
+  const pronNotes = [];
+  let match;
+  while ((match = pronRegex.exec(html)) !== null) {
+    pronNotes.push(`<b>${match[1]}</b>(${match[2]}) ${match[3]}`);
+  }
+  
+  // Extract reading tips (朗读提示)
+  const moodMatch = html.match(/<span class='mood'>([^<]+)<\/span>/);
+  const speedMatch = html.match(/<span class='speed'>([^<]+)<\/span>/);
+  const pauseMatch = html.match(/<span class='pause'>([^<]+)<\/span>/);
+  const emphasisMatch = html.match(/<span class='emphasis'>([^<]+)<\/span>/);
+  
+  const readingTips = [];
+  if (moodMatch) readingTips.push(`情感: ${moodMatch[1]}`);
+  if (speedMatch) readingTips.push(`语速: ${speedMatch[1]}`);
+  if (pauseMatch) readingTips.push(`停顿: ${pauseMatch[1]}`);
+  if (emphasisMatch) readingTips.push(`重音: ${emphasisMatch[1]}`);
+  
+  // Build result
+  const parts = [];
+  if (pronNotes.length > 0) {
+    parts.push('<div style="font-size:12px;margin-bottom:4px"><b>📝 审音标注</b><br>' + pronNotes.join('<br>') + '</div>');
+  }
+  if (readingTips.length > 0) {
+    parts.push('<div style="font-size:12px"><b>🎤 朗读提示</b><br>' + readingTips.join(' | ') + '</div>');
+  }
+  
+  return parts.join('');
 };

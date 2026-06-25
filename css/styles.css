@@ -567,6 +567,17 @@ body::before{
 .annotation-wrapper::-webkit-scrollbar-thumb{background:var(--ink-muted);border-radius:2px}
 .annotation-wrapper::-webkit-scrollbar-track{background:transparent}
 
+/* 朗读提示样式 */
+.langdu-header{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.ann-reading .mood{display:inline-block;padding:2px 6px;background:var(--cinnabar);color:#fff;border-radius:4px;font-size:10px}
+.ann-reading .speed{display:inline-block;padding:2px 6px;background:var(--ink-muted);color:#fff;border-radius:4px;font-size:10px}
+.ann-reading .pause{display:inline-block;padding:2px 6px;background:var(--gold);color:#fff;border-radius:4px;font-size:10px}
+.ann-reading .emphasis{display:inline-block;padding:2px 6px;background:var(--jade);color:#fff;border-radius:4px;font-size:10px}
+.langdu-text{font-size:12px;line-height:2;color:var(--ink);font-family:var(--font-serif);padding:6px 0}
+.pause-small{color:var(--cinnabar);font-weight:700;margin:0 1px}
+.pause-big{color:var(--cinnabar);font-weight:700;margin:0 2px}
+.ann-explain{margin-top:6px;padding:6px 8px;background:var(--paper-dark);border-radius:4px;font-size:10px;color:var(--ink-muted);line-height:1.6}
+
 /* Mobile optimizations */
 @media(max-width:380px){
   .top-bar .title{font-size:12px;letter-spacing:1px}
