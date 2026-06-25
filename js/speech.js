@@ -39,10 +39,14 @@ const Speech = {
 
   preprocessText(text) {
     let t = text;
-    t = t.replace(/[。！？……\n]/g, m => (m === '\n' || m === '……') ? '. ' : '. ')
-      .replace(/[，、；：]/g, ', ')
-      .replace(/[""《》''—―]/g, ' ')
-      .replace(/——/g, ', ');
+    // 标点映射：中文标点→英文标点（保证TTS停顿）
+    t = t.replace(/[。！？]/g, '. ')       // 句末 → 长停顿
+      .replace(/[，、；：]/g, ', ')         // 句中 → 短停顿
+      .replace(/[……]/g, '... ')            // 省略号 → 长停顿
+      .replace(/\n/g, '. ')                // 换行 → 长停顿
+      .replace(/[""《》''—―]/g, ' ')       // 书名号/引号 → 去噪
+      .replace(/——/g, ', ');               // 双破折号 → 短停顿
+    // 通假字替换
     const reps = this.REPLACEMENTS;
     for (let i = 0, len = reps.length; i < len; i++) {
       t = t.replace(reps[i][0], reps[i][1]);
@@ -50,7 +54,42 @@ const Speech = {
     return t;
   },
 
-  speak(text) {
+  // 根据诗文类型选择最佳参数
+  getVoiceParams(genre) {
+    const params = {
+      // 诗词类：较慢，音调稍高
+      wujue: { rate: 0.75, pitch: 1.1 },
+      qijue: { rate: 0.75, pitch: 1.1 },
+      wulu: { rate: 0.72, pitch: 1.05 },
+      qilu: { rate: 0.72, pitch: 1.05 },
+      wugu: { rate: 0.7, pitch: 1.0 },
+      qigu: { rate: 0.7, pitch: 1.0 },
+      yuefu: { rate: 0.72, pitch: 1.05 },
+      xing: { rate: 0.72, pitch: 1.05 },
+      ge: { rate: 0.72, pitch: 1.05 },
+      // 词曲：中等速度
+      ci: { rate: 0.73, pitch: 1.08 },
+      qu: { rate: 0.73, pitch: 1.08 },
+      // 古文：较慢，音调平稳
+      guwen: { rate: 0.68, pitch: 1.0 }
+    };
+    return params[genre] || { rate: 0.72, pitch: 1.05 };
+  },
+
+  // 获取最佳中文语音
+  getBestChineseVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    // 优先选择本地高质量语音
+    const preferred = ['Microsoft Yaoyao', 'Microsoft Xiaoxiao', 'Google 普通话', 'Ting-Ting'];
+    for (const name of preferred) {
+      const voice = voices.find(v => v.name.includes(name));
+      if (voice) return voice;
+    }
+    // 回退到任何中文语音
+    return voices.find(v => v.lang.startsWith('zh')) || null;
+  },
+
+  speak(text, genre) {
     if (!window.speechSynthesis) return;
 
     if (this.state === 2) {
@@ -72,24 +111,28 @@ const Speech = {
 
     this._lines = text.split('\n').filter(l => l.trim());
     if (this._lines.length <= 1) {
-      this._speakSingle(text);
+      this._speakSingle(text, genre);
       return;
     }
 
     this._lineIdx = 0;
-    this._speakNextLine();
+    this._speakNextLine(genre);
   },
 
-  _speakSingle(text) {
+  _speakSingle(text, genre) {
     const processedText = this.preprocessText(text);
     const utterance = new SpeechSynthesisUtterance(processedText);
     utterance.lang = 'zh-CN';
-    utterance.rate = 0.85;
-    utterance.pitch = 1.0;
+    
+    // 使用优化的参数
+    const params = this.getVoiceParams(genre);
+    utterance.rate = params.rate;
+    utterance.pitch = params.pitch;
+    utterance.volume = 1.0;
 
-    const voices = window.speechSynthesis.getVoices();
-    const chineseVoice = voices.find(v => v.lang.startsWith('zh'));
-    if (chineseVoice) utterance.voice = chineseVoice;
+    // 选择最佳语音
+    const voice = this.getBestChineseVoice();
+    if (voice) utterance.voice = voice;
 
     utterance.onend = utterance.onerror = () => {
       this.state = 0;
@@ -101,7 +144,7 @@ const Speech = {
     window.speechSynthesis.speak(utterance);
   },
 
-  _speakNextLine() {
+  _speakNextLine(genre) {
     if (this._lineIdx >= this._lines.length) {
       this.state = 0;
       this._clearHighlight();
@@ -115,16 +158,20 @@ const Speech = {
     const processedText = this.preprocessText(line);
     const utterance = new SpeechSynthesisUtterance(processedText);
     utterance.lang = 'zh-CN';
-    utterance.rate = 0.85;
-    utterance.pitch = 1.0;
+    
+    // 使用优化的参数
+    const params = this.getVoiceParams(genre);
+    utterance.rate = params.rate;
+    utterance.pitch = params.pitch;
+    utterance.volume = 1.0;
 
-    const voices = window.speechSynthesis.getVoices();
-    const chineseVoice = voices.find(v => v.lang.startsWith('zh'));
-    if (chineseVoice) utterance.voice = chineseVoice;
+    // 选择最佳语音
+    const voice = this.getBestChineseVoice();
+    if (voice) utterance.voice = voice;
 
     utterance.onend = utterance.onerror = () => {
       this._lineIdx++;
-      this._highlightTimer = setTimeout(() => this._speakNextLine(), 300);
+      this._highlightTimer = setTimeout(() => this._speakNextLine(genre), 300);
     };
 
     this.state = 1;

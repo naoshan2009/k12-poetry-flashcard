@@ -940,7 +940,8 @@ const App = {
       }
       if (e.key === 'r' || e.key === 'R') {
         if (this.poems.length && this.currentIndex < this.poems.length) {
-          Speech.speak(this.poems[this.currentIndex].c);
+          const poem = this.poems[this.currentIndex];
+          Speech.speak(poem.c, poem.g);
         }
       }
       if (e.key === 'ArrowLeft') { e.preventDefault(); this.prevPoem(); }
@@ -968,7 +969,8 @@ function flipCard(e) { if(e&&e.target&&e.target.closest('.fav-btn,.annotation-to
 function rateCard(level) { App.rateCard(level); }
 function speakCurrent() {
   if (App.poems.length && App.currentIndex < App.poems.length) {
-    Speech.speak(App.poems[App.currentIndex].c);
+    const poem = App.poems[App.currentIndex];
+    Speech.speak(poem.c, poem.g);
   }
 }
 function doSearch() { App.doSearch(); }
