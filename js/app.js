@@ -1155,6 +1155,120 @@ function hideStats() {
   $('statsModal').classList.remove('show');
 }
 
+// WebDAV同步功能
+function showWebDAVSettings() {
+  const config = WebDAV.config;
+  $('webdavServer').value = config.server;
+  $('webdavUsername').value = config.username;
+  $('webdavPassword').value = config.password;
+  $('webdavFolder').value = config.folder;
+  $('webdavTestResult').textContent = '';
+  $('webdavModal').classList.add('show');
+}
+
+function hideWebDAVSettings() {
+  $('webdavModal').classList.remove('show');
+}
+
+function saveWebDAVSettings() {
+  const config = {
+    server: $('webdavServer').value.trim(),
+    username: $('webdavUsername').value.trim(),
+    password: $('webdavPassword').value.trim(),
+    folder: $('webdavFolder').value.trim() || '/记诵卡/'
+  };
+  
+  WebDAV.saveConfig(config);
+  UI.showToast('✅ 设置已保存');
+  updateWebDAVStatus();
+}
+
+async function testWebDAVConnection() {
+  const resultEl = $('webdavTestResult');
+  resultEl.textContent = '测试连接中...';
+  resultEl.style.color = 'var(--ink-muted)';
+  
+  // 先保存配置
+  const config = {
+    server: $('webdavServer').value.trim(),
+    username: $('webdavUsername').value.trim(),
+    password: $('webdavPassword').value.trim(),
+    folder: $('webdavFolder').value.trim() || '/记诵卡/'
+  };
+  WebDAV.saveConfig(config);
+  
+  const success = await WebDAV.testConnection();
+  if (success) {
+    resultEl.textContent = '✅ 连接成功';
+    resultEl.style.color = 'var(--jade)';
+  } else {
+    resultEl.textContent = '❌ 连接失败，请检查配置';
+    resultEl.style.color = 'var(--cinnabar)';
+  }
+}
+
+async function webdavSyncUpload() {
+  if (!WebDAV.isConfigured()) {
+    UI.showToast('请先配置坚果云同步');
+    showWebDAVSettings();
+    return;
+  }
+  
+  UI.showToast('正在上传...');
+  const success = await WebDAV.syncUpload();
+  if (success) {
+    UI.showToast('✅ 上传成功');
+    updateWebDAVStatus();
+  } else {
+    UI.showToast('❌ 上传失败');
+  }
+}
+
+async function webdavSyncDownload() {
+  if (!WebDAV.isConfigured()) {
+    UI.showToast('请先配置坚果云同步');
+    showWebDAVSettings();
+    return;
+  }
+  
+  UI.showToast('正在获取文件列表...');
+  const files = await WebDAV.listFiles();
+  
+  if (files.length === 0) {
+    UI.showToast('云端没有备份文件');
+    return;
+  }
+  
+  // 选择最新的文件下载
+  const latest = files.sort((a, b) => b.name.localeCompare(a.name))[0];
+  UI.showToast('正在下载: ' + latest.name);
+  
+  const keys = await WebDAV.syncDownload(latest.name);
+  if (keys) {
+    UI.showToast('✅ 下载成功，正在刷新...');
+    setTimeout(() => location.reload(), 800);
+  } else {
+    UI.showToast('❌ 下载失败');
+  }
+}
+
+function updateWebDAVStatus() {
+  const lastSync = WebDAV.getLastSyncTime();
+  const infoEl = $('webdavLastSync');
+  
+  if (WebDAV.isConfigured()) {
+    if (lastSync) {
+      const date = new Date(lastSync);
+      infoEl.textContent = '已配置 | 上次同步: ' + date.toLocaleString('zh-CN');
+    } else {
+      infoEl.textContent = '已配置 | 尚未同步';
+    }
+  } else {
+    infoEl.textContent = '未配置';
+  }
+}
+
 (async function init() {
   await App.init();
+  updateWebDAVStatus();
 })();

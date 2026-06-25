@@ -270,6 +270,17 @@
         <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">📂 导入旧版HTML</button>
         <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
       </div>
+      <h3 style="margin-top:10px;font-size:13px">☁️ 坚果云同步</h3>
+      <div id="webdavStatus" class="webdav-status">
+        <div id="webdavInfo" style="font-size:11px;color:var(--ink-muted);margin-bottom:8px">
+          <span id="webdavLastSync">未配置</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="util-btn" onclick="showWebDAVSettings()">⚙️ 设置</button>
+          <button class="util-btn" onclick="webdavSyncUpload()" id="webdavUploadBtn">📤 上传</button>
+          <button class="util-btn" onclick="webdavSyncDownload()" id="webdavDownloadBtn">📥 下载</button>
+        </div>
+      </div>
       <button class="modal-close" onclick="hideStats()">关闭</button>
     </div>
   </div>
@@ -295,6 +306,40 @@
 </div>
 <div id="cardAnnouncer" aria-live="assertive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)"></div>
 
+<!-- WebDAV设置弹窗 -->
+<div class="modal-overlay" id="webdavModal" onclick="if(event.target===this)hideWebDAVSettings()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="webdavTitle">
+    <h3 id="webdavTitle">☁️ 坚果云同步设置</h3>
+    <div style="font-size:11px;color:var(--ink-muted);margin-bottom:12px">
+      <p>1. 登录 <a href="https://www.jianguoyun.com" target="_blank">坚果云</a></p>
+      <p>2. 账户信息 → 安全选项 → 第三方应用管理</p>
+      <p>3. 添加应用密码，将生成的密码填入下方</p>
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">服务器地址</label>
+      <input type="text" id="webdavServer" value="https://dav.jianguoyun.com/dav/" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">用户名（邮箱）</label>
+      <input type="email" id="webdavUsername" placeholder="your@email.com" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">应用密码</label>
+      <input type="password" id="webdavPassword" placeholder="在坚果云生成的应用密码" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+    </div>
+    <div style="margin-bottom:12px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">同步文件夹</label>
+      <input type="text" id="webdavFolder" value="/记诵卡/" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="util-btn" onclick="testWebDAVConnection()" style="flex:1">🔗 测试连接</button>
+      <button class="util-btn" onclick="saveWebDAVSettings()" style="flex:1">💾 保存</button>
+    </div>
+    <div id="webdavTestResult" style="margin-top:8px;font-size:11px;text-align:center"></div>
+    <button class="modal-close" onclick="hideWebDAVSettings()">关闭</button>
+  </div>
+</div>
+
 <!-- JavaScript模块 -->
 <script src="js/constants.js"></script>
 <script src="js/storage.js"></script>
@@ -302,6 +347,7 @@
 <script src="js/poems.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/speech.js"></script>
+<script src="js/webdav.js"></script>
 <script src="js/app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
