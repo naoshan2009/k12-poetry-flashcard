@@ -262,25 +262,33 @@
       <div class="heatmap-wrap" id="heatmapWrap"></div>
       <h3 style="margin-top:10px;font-size:13px">📉 薄弱诗文</h3>
       <div id="weakPoemsList" class="weak-list"></div>
-      <div class="stats-actions">
-        <button class="util-btn" onclick="exportData()">📦 导出备份</button>
-        <button class="util-btn" onclick="exportAnki()">📋 导出Anki</button>
-        <button class="util-btn" onclick="document.getElementById('backupInput2').click()">📥 导入备份</button>
-        <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
-        <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">📂 导入旧版HTML</button>
-        <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
-      </div>
-      <h3 style="margin-top:10px;font-size:13px">☁️ 坚果云同步</h3>
-      <div id="webdavStatus" class="webdav-status">
-        <div id="webdavInfo" style="font-size:11px;color:var(--ink-muted);margin-bottom:8px">
-          <span id="webdavLastSync">未配置</span>
+      
+      <div style="border-top:1px solid var(--paper-dark);margin-top:12px;padding-top:12px">
+        <h3 style="margin-top:0;font-size:13px">☁️ 坚果云同步</h3>
+        <div id="webdavStatus">
+          <div id="webdavInfo" style="font-size:11px;color:var(--ink-muted);margin-bottom:8px">
+            <span id="webdavLastSync">未配置</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="util-btn" onclick="showWebDAVSettings()">⚙️ 设置</button>
+            <button class="util-btn" onclick="webdavSyncUpload()">📤 上传</button>
+            <button class="util-btn" onclick="webdavSyncDownload()">📥 下载</button>
+          </div>
         </div>
+      </div>
+      
+      <div style="border-top:1px solid var(--paper-dark);margin-top:12px;padding-top:12px">
+        <h3 style="margin-top:0;font-size:13px">📦 数据管理</h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="util-btn" onclick="showWebDAVSettings()">⚙️ 设置</button>
-          <button class="util-btn" onclick="webdavSyncUpload()" id="webdavUploadBtn">📤 上传</button>
-          <button class="util-btn" onclick="webdavSyncDownload()" id="webdavDownloadBtn">📥 下载</button>
+          <button class="util-btn" onclick="exportData()">导出备份</button>
+          <button class="util-btn" onclick="exportAnki()">导出Anki</button>
+          <button class="util-btn" onclick="document.getElementById('backupInput2').click()">导入备份</button>
+          <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
+          <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">导入旧版</button>
+          <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
         </div>
       </div>
+      
       <button class="modal-close" onclick="hideStats()">关闭</button>
     </div>
   </div>
