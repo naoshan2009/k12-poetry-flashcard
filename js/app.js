@@ -1308,6 +1308,57 @@ WebDAV.onSyncStatus((status) => {
   }
 });
 
+// Azure TTS设置
+function showAzureTTSSettings() {
+  const config = AzureTTS.config;
+  $('azureTTSEnabled').checked = config.enabled;
+  $('azureTTSApiKey').value = config.apiKey;
+  $('azureTTSRegion').value = config.region;
+  $('azureTTSVoice').value = config.voiceName;
+  $('azureTTSResult').textContent = '';
+  $('azureTTSModal').classList.add('show');
+}
+
+function hideAzureTTSSettings() {
+  $('azureTTSModal').classList.remove('show');
+}
+
+function saveAzureTTSSettings() {
+  const config = {
+    enabled: $('azureTTSEnabled').checked,
+    apiKey: $('azureTTSApiKey').value.trim(),
+    region: $('azureTTSRegion').value,
+    voiceName: $('azureTTSVoice').value
+  };
+  
+  AzureTTS.saveConfig(config);
+  UI.showToast('✅ 设置已保存');
+}
+
+async function testAzureTTSConnection() {
+  const resultEl = $('azureTTSResult');
+  resultEl.textContent = '测试连接中...';
+  resultEl.style.color = 'var(--ink-muted)';
+  
+  // 先保存配置
+  const config = {
+    enabled: $('azureTTSEnabled').checked,
+    apiKey: $('azureTTSApiKey').value.trim(),
+    region: $('azureTTSRegion').value,
+    voiceName: $('azureTTSVoice').value
+  };
+  AzureTTS.saveConfig(config);
+  
+  const result = await AzureTTS.testConnection();
+  if (result.success) {
+    resultEl.textContent = '✅ ' + result.message;
+    resultEl.style.color = 'var(--jade)';
+  } else {
+    resultEl.textContent = '❌ ' + result.message;
+    resultEl.style.color = 'var(--cinnabar)';
+  }
+}
+
 (async function init() {
   await App.init();
   updateWebDAVStatus();

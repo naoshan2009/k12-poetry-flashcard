@@ -39,6 +39,7 @@
     <button class="icon-btn" onclick="toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
     <button class="icon-btn" onclick="showStats()" title="学习统计" aria-label="学习统计">📊</button>
     <button class="icon-btn" onclick="showWebDAVSettings()" title="坚果云同步" aria-label="坚果云同步">☁️</button>
+    <button class="icon-btn" onclick="showAzureTTSSettings()" title="Azure语音" aria-label="Azure语音">🎤</button>
     <span class="bar-sep">|</span>
     <button class="icon-btn" id="homeBtn" onclick="goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
     <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色/浅色" aria-label="切换主题">🌙</button>
@@ -355,6 +356,57 @@
   </div>
 </div>
 
+<!-- Azure TTS设置弹窗 -->
+<div class="modal-overlay" id="azureTTSModal" onclick="if(event.target===this)hideAzureTTSSettings()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="azureTTS">
+    <h3 id="azureTTS">🎤 Azure TTS 设置</h3>
+    <div style="font-size:11px;color:var(--ink-muted);margin-bottom:12px">
+      <p>使用微软Azure语音服务，朗读效果更自然</p>
+      <p>1. 注册 <a href="https://azure.microsoft.com/zh-cn/services/cognitive-services/speech-services/" target="_blank">Azure</a> 账号</p>
+      <p>2. 创建语音服务资源</p>
+      <p>3. 复制API Key到下方</p>
+      <p style="color:var(--jade)">免费额度：50万字符/月</p>
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">启用Azure TTS</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
+        <input type="checkbox" id="azureTTSEnabled">
+        <span>使用Azure语音服务</span>
+      </label>
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">API Key</label>
+      <input type="password" id="azureTTSApiKey" placeholder="输入Azure语音服务API Key" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">区域</label>
+      <select id="azureTTSRegion" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+        <option value="eastasia">东亚（中国）</option>
+        <option value="southeastasia">东南亚</option>
+        <option value="westus">美国西部</option>
+        <option value="westeurope">西欧</option>
+      </select>
+    </div>
+    <div style="margin-bottom:8px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">语音</label>
+      <select id="azureTTSVoice" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+        <option value="zh-CN-XiaoxiaoNeural">晓晓（女声，自然）</option>
+        <option value="zh-CN-YunxiNeural">云希（男声，自然）</option>
+        <option value="zh-CN-YunyangNeural">云扬（男声，新闻）</option>
+        <option value="zh-CN-XiaoyiNeural">晓艺（女声，活泼）</option>
+        <option value="zh-CN-YunjianNeural">云健（男声，体育）</option>
+        <option value="zh-CN-XiaochenNeural">晓辰（女声，温柔）</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="util-btn" onclick="testAzureTTSConnection()" style="flex:1">🔗 测试连接</button>
+      <button class="util-btn" onclick="saveAzureTTSSettings()" style="flex:1">💾 保存</button>
+    </div>
+    <div id="azureTTSResult" style="margin-top:8px;font-size:11px;text-align:center"></div>
+    <button class="modal-close" onclick="hideAzureTTSSettings()">关闭</button>
+  </div>
+</div>
+
 <!-- JavaScript模块 -->
 <script src="js/constants.js"></script>
 <script src="js/storage.js"></script>
@@ -363,6 +415,7 @@
 <script src="js/ui.js"></script>
 <script src="js/speech.js"></script>
 <script src="js/webdav.js"></script>
+<script src="js/azure-tts.js"></script>
 <script src="js/app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {

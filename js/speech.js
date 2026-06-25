@@ -102,6 +102,19 @@ const Speech = {
   },
 
   speak(text, genre) {
+    // 尝试使用Azure TTS
+    if (typeof AzureTTS !== 'undefined' && AzureTTS.isConfigured()) {
+      this.state = 1;
+      if (this.btn) this.btn.textContent = '⏸ 暂停';
+      
+      AzureTTS.speak(text, genre, () => {
+        this.state = 0;
+        if (this.btn) this.btn.textContent = '🔊 朗读 (R)';
+      });
+      return;
+    }
+
+    // 回退到浏览器TTS
     if (!window.speechSynthesis) return;
 
     if (this.state === 2) {
