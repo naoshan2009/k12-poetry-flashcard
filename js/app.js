@@ -455,6 +455,11 @@ const App = {
     UI.updateProgress(this.currentIndex, this.poems.length, this.stats);
     this.showCard();
     saveProgress(this.poems, this.currentIndex, this.stats);
+    
+    // 自动同步
+    if (typeof WebDAV !== 'undefined') {
+      WebDAV.debouncedSync();
+    }
   },
 
   showComplete() {
@@ -1168,6 +1173,7 @@ function showWebDAVSettings() {
   $('webdavPassword').value = config.password;
   $('webdavFolder').value = config.folder;
   $('webdavTestResult').textContent = '';
+  $('webdavAutoSync').checked = WebDAV.autoSync.enabled;
   modal.classList.add('show');
 }
 
@@ -1186,6 +1192,11 @@ function saveWebDAVSettings() {
   WebDAV.saveConfig(config);
   UI.showToast('✅ 设置已保存');
   updateWebDAVStatus();
+}
+
+function toggleAutoSync(enabled) {
+  WebDAV.autoSync.save(enabled);
+  UI.showToast(enabled ? '✅ 自动同步已开启' : '自动同步已关闭');
 }
 
 async function testWebDAVConnection() {

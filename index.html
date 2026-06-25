@@ -345,6 +345,12 @@
       <button class="util-btn" onclick="saveWebDAVSettings()" style="flex:1">💾 保存</button>
     </div>
     <div id="webdavTestResult" style="margin-top:8px;font-size:11px;text-align:center"></div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--paper-dark)">
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
+        <input type="checkbox" id="webdavAutoSync" onchange="toggleAutoSync(this.checked)">
+        <span>开启自动同步（评分后自动上传）</span>
+      </label>
+    </div>
     <button class="modal-close" onclick="hideWebDAVSettings()">关闭</button>
   </div>
 </div>

@@ -200,8 +200,69 @@ const WebDAV = {
   // 获取最后同步时间
   getLastSyncTime() {
     return localStorage.getItem('k12_webdav_last_sync') || null;
+  },
+
+  // 自动同步设置
+  autoSync: {
+    enabled: false,
+    interval: null,
+    intervalMs: 5 * 60 * 1000, // 5分钟
+
+    load() {
+      const saved = localStorage.getItem('k12_webdav_autosync');
+      if (saved === 'true') {
+        this.enabled = true;
+      }
+    },
+
+    save(enabled) {
+      this.enabled = enabled;
+      localStorage.setItem('k12_webdav_autosync', enabled);
+      if (enabled) {
+        this.start();
+      } else {
+        this.stop();
+      }
+    },
+
+    start() {
+      this.stop();
+      if (this.enabled && WebDAV.isConfigured()) {
+        this.interval = setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            WebDAV.syncUpload();
+          }
+        }, this.intervalMs);
+      }
+    },
+
+    stop() {
+      if (this.interval) {
+        clearInterval(this.interval);
+        this.interval = null;
+      }
+    }
+  },
+
+  // 延迟同步（防抖）
+  _syncTimer: null,
+  debouncedSync() {
+    if (!this.autoSync.enabled || !this.isConfigured()) return;
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(() => {
+      this.syncUpload();
+    }, 2000);
   }
 };
 
 // 初始化
 WebDAV.init();
+WebDAV.autoSync.load();
+WebDAV.autoSync.start();
+
+// 页面关闭时同步
+window.addEventListener('beforeunload', () => {
+  if (WebDAV.autoSync.enabled && WebDAV.isConfigured()) {
+    WebDAV.syncUpload();
+  }
+});
