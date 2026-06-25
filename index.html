@@ -280,14 +280,14 @@
       
       <div style="border-top:1px solid var(--paper-dark);margin-top:12px;padding-top:12px">
         <h3 style="margin-top:0;font-size:13px">📦 数据管理</h3>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="util-btn" onclick="exportData()">导出备份</button>
-          <button class="util-btn" onclick="exportAnki()">导出Anki</button>
-          <button class="util-btn" onclick="document.getElementById('backupInput2').click()">导入备份</button>
-          <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
-          <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">导入旧版</button>
-          <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button class="util-btn" onclick="exportData()">📤 导出备份</button>
+          <button class="util-btn" onclick="exportAnki()">📋 导出Anki</button>
+          <button class="util-btn" onclick="document.getElementById('backupInput2').click()">📥 导入备份</button>
+          <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">📂 导入旧版</button>
         </div>
+        <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
+        <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
       </div>
       
       <button class="modal-close" onclick="hideStats()">关闭</button>
