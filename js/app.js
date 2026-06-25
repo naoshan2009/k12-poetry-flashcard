@@ -1157,13 +1157,18 @@ function hideStats() {
 
 // WebDAV同步功能
 function showWebDAVSettings() {
+  const modal = $('webdavModal');
+  if (!modal) {
+    console.error('webdavModal not found');
+    return;
+  }
   const config = WebDAV.config;
   $('webdavServer').value = config.server;
   $('webdavUsername').value = config.username;
   $('webdavPassword').value = config.password;
   $('webdavFolder').value = config.folder;
   $('webdavTestResult').textContent = '';
-  $('webdavModal').classList.add('show');
+  modal.classList.add('show');
 }
 
 function hideWebDAVSettings() {
