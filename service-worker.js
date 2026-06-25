@@ -1,7 +1,8 @@
-const CACHE_NAME = 'k12-poetry-v2';
+const CACHE_NAME = 'k12-poetry-v20260624.ac470444';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/css/fonts.css',
   '/css/styles.css',
   '/js/constants.js',
   '/js/storage.js',
@@ -18,7 +19,9 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(STATIC_ASSETS))
+      .catch(err => console.warn('SW install cache failed:', err))
   );
   self.skipWaiting();
 });
@@ -40,21 +43,6 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
 
-  if (e.request.url.includes('fonts.googleapis.com') || e.request.url.includes('fonts.gstatic.com')) {
-    e.respondWith(
-      caches.open(CACHE_NAME).then(cache =>
-        cache.match(e.request).then(cached => {
-          if (cached) return cached;
-          return fetch(e.request).then(resp => {
-            if (resp.ok) cache.put(e.request, resp.clone());
-            return resp;
-          }).catch(() => cached);
-        })
-      )
-    );
-    return;
-  }
-
   e.respondWith(
     caches.match(e.request).then(cached => {
       const fetched = fetch(e.request).then(resp => {
@@ -63,7 +51,7 @@ self.addEventListener('fetch', (e) => {
           caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
         }
         return resp;
-      }).catch(() => cached);
+      }).catch(() => cached || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }));
 
       return cached || fetched;
     })

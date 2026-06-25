@@ -30,11 +30,14 @@ describe('SRS.calculateNextReview', () => {
   const defaultState = { interval: 0, repetitions: 0, easeFactor: 2.5, nextReview: 0 };
 
   it('quality=0: 重置间隔，ease -0.2', () => {
+    const before = Date.now();
     const result = SRS.calculateNextReview(0, { ...defaultState });
+    const after = Date.now();
     expect(result.interval).toBe(0);
     expect(result.repetitions).toBe(0);
     expect(result.easeFactor).toBeCloseTo(2.3);
-    expect(result.nextReview).toBe(Date.now());
+    expect(result.nextReview).toBeGreaterThanOrEqual(before);
+    expect(result.nextReview).toBeLessThanOrEqual(after);
   });
 
   it('quality=0: ease 不低于 MIN_EASE (1.3)', () => {

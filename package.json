@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "version": "node update-sw-version.js"
   },
   "devDependencies": {
-    "vitest": "^3.2.1"
+    "vitest": "^3.2.1",
+    "xlsx": "^0.18.5"
   }
 }

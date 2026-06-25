@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "全学段古诗文记诵卡",
   "short_name": "古诗文记诵卡",
   "description": "新课标1~12年级古诗文SRS间隔重复学习应用",
@@ -8,16 +9,19 @@
   "theme_color": "#c23b22",
   "orientation": "portrait",
   "lang": "zh-CN",
+  "categories": ["education", "productivity"],
   "icons": [
     {
       "src": "icon-192.svg",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any"
     },
     {
       "src": "icon-512.svg",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
