@@ -377,8 +377,11 @@ body::before{
 .modal{
   background:var(--paper-light);border:1px solid var(--paper-dark);
   border-radius:var(--radius);padding:16px;max-width:340px;width:100%;
-  max-height:75vh;overflow-y:auto;box-shadow:var(--shadow-float);
+  max-height:85vh;overflow-y:auto;box-shadow:var(--shadow-float);
+  -webkit-overflow-scrolling:touch;
 }
+.modal::-webkit-scrollbar{width:4px}
+.modal::-webkit-scrollbar-thumb{background:var(--ink-muted);border-radius:2px}
 .modal h3{font-size:14px;font-weight:700;color:var(--ink);margin-bottom:8px;font-family:var(--font-serif);letter-spacing:2px}
 .modal p{font-size:12px;color:var(--ink-muted);line-height:1.7;margin-bottom:6px;font-family:var(--font-serif)}
 .modal .shortcut-list{list-style:none;margin:8px 0}
