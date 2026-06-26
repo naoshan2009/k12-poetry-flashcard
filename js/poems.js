@@ -16,6 +16,14 @@ const PoemFormatter = {
     );
   },
 
+  // 感叹号分割
+  splitOnExcl(s) {
+    if (s.indexOf('！') < 0) return [s];
+    const ends = s.endsWith('！');
+    const parts = s.split('！').filter(p => p.trim());
+    return parts.map((p, i) => p.trim() + (i < parts.length - 1 || ends ? '！' : ''));
+  },
+
   // 格式化诗文内容
   format(content, genre, title, flags = {}) {
     const h = this.escapeHtml;
@@ -40,11 +48,11 @@ const PoemFormatter = {
 
     // 绝句/律诗模式
     if (['wujue', 'qijue', 'wulu', 'qilu'].includes(genre)) {
-      return this.formatPoetry(content, sep, isQsplit, title);
+      return this.formatPoetry(content, sep, isQsplit, isExcl, title);
     }
 
     // 乐府/歌行模式
-    return this.formatYuefu(content, sep, isQsplit, isMerge, title);
+    return this.formatYuefu(content, sep, isQsplit, isExcl, isMerge, title);
   },
 
   // 词/曲格式
@@ -61,10 +69,11 @@ const PoemFormatter = {
   },
 
   // 绝句/律诗格式
-  formatPoetry(content, sep, isQsplit, title) {
+  formatPoetry(content, sep, isQsplit, isExcl, title) {
     let sentences = content.split(sep)
       .filter(s => s.trim())
-      .flatMap(s => isQsplit ? this.splitOnQuestion(s, title) : [s]);
+      .flatMap(s => isQsplit ? this.splitOnQuestion(s, title) : [s])
+      .flatMap(s => isExcl ? this.splitOnExcl(s) : [s]);
     sentences = this.mergeQuestionAnswer(sentences);
     return `<div class="mode-poetry"><div class="pblk">${
       sentences.map(l => `<div class="pl">${this.escapeHtml(l)}</div>`).join('')
@@ -72,12 +81,12 @@ const PoemFormatter = {
   },
 
   // 乐府/歌行格式
-  formatYuefu(content, sep, isQsplit, isMerge, title) {
+  formatYuefu(content, sep, isQsplit, isExcl, isMerge, title) {
     let rawlines = content.split(sep).filter(l => l.trim()).flatMap(s => {
       if (isQsplit) return this.splitOnQuestion(s, title);
       if (isMerge) return this.mergeShortSegments(s);
       return [s];
-    });
+    }).flatMap(s => isExcl ? this.splitOnExcl(s) : [s]);
     rawlines = this.mergeQuestionAnswer(rawlines);
     return `<div class="mode-yuefu"><div class="pblk">${
       rawlines.map(l => `<div class="pl">${this.escapeHtml(l)}</div>`).join('')
