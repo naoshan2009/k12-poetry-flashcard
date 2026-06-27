@@ -19,7 +19,7 @@ const Store = {
           stats: s,
           timestamp: Date.now()
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(Const.STORAGE_KEY, JSON.stringify(data));
       } catch (e) {
         console.warn('Failed to save progress:', e);
         if (e.name === 'QuotaExceededError') {
@@ -31,7 +31,7 @@ const Store = {
 
   loadProgress() {
     try {
-      const d = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const d = JSON.parse(localStorage.getItem(Const.STORAGE_KEY));
       if (d && d.version === 2 && d.poems && d.poems.length > 0) return d;
     } catch (e) {
       console.warn('Failed to load progress:', e);
@@ -40,7 +40,7 @@ const Store = {
   },
 
   clearProgress() {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(Const.STORAGE_KEY);
   },
 
   // SRS状态存储 — 内存缓存 + 防抖写入
@@ -127,7 +127,7 @@ const Store = {
 
   loadFavorites() {
     try {
-      const d = JSON.parse(localStorage.getItem(FAVORITES_KEY));
+      const d = JSON.parse(localStorage.getItem(Const.FAVORITES_KEY));
       if (Array.isArray(d)) this._favorites = new Set(d);
     } catch (e) {
       this._favorites = new Set();
@@ -135,7 +135,7 @@ const Store = {
   },
 
   saveFavorites() {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify([...this._favorites]));
+    localStorage.setItem(Const.FAVORITES_KEY, JSON.stringify([...this._favorites]));
   },
 
   toggleFavorite(poem) {
@@ -286,9 +286,9 @@ const Store = {
     const data = {
       version: 1,
       exportDate: new Date().toISOString(),
-      progress: localStorage.getItem(STORAGE_KEY),
+      progress: localStorage.getItem(Const.STORAGE_KEY),
       srsStates: localStorage.getItem(SRS_STORAGE_KEY),
-      favorites: localStorage.getItem(FAVORITES_KEY),
+      favorites: localStorage.getItem(Const.FAVORITES_KEY),
       stats: localStorage.getItem(STATS_KEY),
       theme: localStorage.getItem('k12_theme')
     };
@@ -300,9 +300,9 @@ const Store = {
     if (!data || data.version !== 1) throw new Error('备份格式不兼容');
 
     const keys = [];
-    if (data.progress) { localStorage.setItem(STORAGE_KEY, data.progress); keys.push('学习进度'); }
+    if (data.progress) { localStorage.setItem(Const.STORAGE_KEY, data.progress); keys.push('学习进度'); }
     if (data.srsStates) { localStorage.setItem(SRS_STORAGE_KEY, data.srsStates); keys.push('SRS状态'); }
-    if (data.favorites) { localStorage.setItem(FAVORITES_KEY, data.favorites); keys.push('收藏'); }
+    if (data.favorites) { localStorage.setItem(Const.FAVORITES_KEY, data.favorites); keys.push('收藏'); }
     if (data.stats) { localStorage.setItem(STATS_KEY, data.stats); keys.push('统计'); }
     if (data.theme) { localStorage.setItem('k12_theme', data.theme); keys.push('主题'); }
 
@@ -439,7 +439,7 @@ const Store = {
           back += '<br><hr style="margin:8px 0;border:none;border-top:1px solid #ccc">' + annText;
         }
       }
-      back += '<br><br><small>' + (GENRE_LABELS[p.g] || p.g) + ' · ' + p.d + '</small>';
+      back += '<br><br><small>' + (Const.GENRE_LABELS[p.g] || p.g) + ' · ' + p.d + '</small>';
       return front + '\t' + back;
     });
     return lines.join('\n');

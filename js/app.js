@@ -7,7 +7,7 @@ const App = {
   stats: { again: 0, hard: 0, good: 0, easy: 0 },
   studyStartTime: 0,
   isFlipped: false,
-  filters: { stage: ALL, genre: ALL, dynasty: ALL },
+  filters: { stage: Const.ALL, genre: Const.ALL, dynasty: Const.ALL },
   favMode: false,
   randomMode: false,
   mistakeMode: false,
@@ -101,12 +101,12 @@ const App = {
   },
 
   resetAllFilters() {
-    this.filters.stage = ALL;
-    this.filters.genre = ALL;
-    this.filters.dynasty = ALL;
-    UI.setFilterTagState('stage', ALL);
-    UI.setFilterTagState('genre', ALL);
-    UI.setFilterTagState('dynasty', ALL);
+    this.filters.stage = Const.ALL;
+    this.filters.genre = Const.ALL;
+    this.filters.dynasty = Const.ALL;
+    UI.setFilterTagState('stage', Const.ALL);
+    UI.setFilterTagState('genre', Const.ALL);
+    UI.setFilterTagState('dynasty', Const.ALL);
     UI.updateFilterSummary(this.filters);
 
     const ts = $('timelineStart'); const te = $('timelineEnd'); if (ts) ts.value = 0; if (te) te.value = 11;
@@ -287,9 +287,9 @@ const App = {
     const filtered = [];
     for (let i = 0, len = this.allPoems.length; i < len; i++) {
       const p = this.allPoems[i];
-      if (f.stage !== ALL && p.s !== f.stage) continue;
-      if (f.genre !== ALL && p.g !== f.genre) continue;
-      if (f.dynasty !== ALL && (Array.isArray(f.dynasty) ? !f.dynasty.includes(p.d) : p.d !== f.dynasty)) continue;
+      if (f.stage !== Const.ALL && p.s !== f.stage) continue;
+      if (f.genre !== Const.ALL && p.g !== f.genre) continue;
+      if (f.dynasty !== Const.ALL && (Array.isArray(f.dynasty) ? !f.dynasty.includes(p.d) : p.d !== f.dynasty)) continue;
       if (favM && !Store.isFavorite(p)) continue;
       if (mistM && !mistakes.has(Store.getPoemSRSKey(p))) continue;
       filtered.push(p);
@@ -330,9 +330,9 @@ const App = {
     }
 
     const p = this.poems[this.currentIndex];
-    const stageLabel = STAGE_LABELS[p.s] || p.s;
-    const genreLabel = GENRE_LABELS[p.g] || p.g;
-    const sealChar = SEAL_MAP[p.g] || '诗';
+    const stageLabel = Const.STAGE_LABELS[p.s] || p.s;
+    const genreLabel = Const.GENRE_LABELS[p.g] || p.g;
+    const sealChar = Const.SEAL_MAP[p.g] || '诗';
     const srsStatus = SRS.getPoemStatus(p);
 
     const fields = [
@@ -877,7 +877,7 @@ const App = {
       const ds = this.DYNASTY_ORDER.slice(si, ei + 1);
       hint.textContent = si === 0 && ei === 11 ? '全部朝代' : ds.join(' · ');
 
-      this.filters.dynasty = si === 0 && ei === 11 ? ALL : ds;
+      this.filters.dynasty = si === 0 && ei === 11 ? Const.ALL : ds;
       UI.setFilterTagState('dynasty', this.filters.dynasty);
       UI.updateFilterSummary(this.filters);
       this.applyFilters();

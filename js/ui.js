@@ -130,9 +130,9 @@ const UI = {
 
   updateFilterSummary(filters) {
     const parts = [
-      `<b>学段</b> ${STAGE_LABELS[filters.stage] || filters.stage}`,
-      `<b>体裁</b> ${GENRE_LABELS[filters.genre] || filters.genre}`,
-      `<b>朝代</b> ${filters.dynasty === ALL ? '全部' : filters.dynasty}`
+      `<b>学段</b> ${Const.STAGE_LABELS[filters.stage] || filters.stage}`,
+      `<b>体裁</b> ${Const.GENRE_LABELS[filters.genre] || filters.genre}`,
+      `<b>朝代</b> ${filters.dynasty === Const.ALL ? '全部' : filters.dynasty}`
     ];
     if (App.favMode) parts.push('<b>收藏</b> 仅收藏');
     if (App.mistakeMode) parts.push('<b>错题</b> ' + App.mistakes.size + '篇');
@@ -283,7 +283,7 @@ const UI = {
     if (!container) return;
 
     const dyns = [...new Set(allPoems.map(p => p.d))].sort();
-    container.innerHTML = `<button class="filter-tag on" data-type="dynasty" data-v="${ALL}" role="radio" aria-checked="true">全部</button>`;
+    container.innerHTML = `<button class="filter-tag on" data-type="dynasty" data-v="${Const.ALL}" role="radio" aria-checked="true">全部</button>`;
 
     dyns.forEach(d => {
       const btn = document.createElement('button');

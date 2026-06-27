@@ -10,11 +10,13 @@ const patchedCode = storageCode.replace(/window\.addEventListener/g, 'globalThis
 const mockGlobals = { _noop: () => {} };
 
 // Create a function to evaluate the storage code with mocks
-const evalStorage = new Function('localStorage', 'UI', 'document', 'STORAGE_KEY', 'FAVORITES_KEY', 'ALL', 'SRS_STORAGE_KEY', 'SRS_SAVE_DELAY', 'STATS_KEY', 'GENRE_LABELS', 'globalThis',
+const evalStorage = new Function('localStorage', 'UI', 'document', 'Const', 'SRS_STORAGE_KEY', 'SRS_SAVE_DELAY', 'STATS_KEY', 'globalThis',
   patchedCode + '\nreturn Store;');
 
 const Store = evalStorage(
-  {}, { showToast: () => {} }, { addEventListener: () => {} }, 'k12_poems_v1', 'k12_favorites', 'all', 'k12_srs_states', 500, 'k12_stats', {}, mockGlobals
+  {}, { showToast: () => {} }, { addEventListener: () => {} },
+  { STORAGE_KEY: 'k12_poems_v1', FAVORITES_KEY: 'k12_favorites', ALL: 'all', GENRE_LABELS: {}, STAGE_LABELS: {}, SEAL_MAP: {} },
+  'k12_srs_states', 500, 'k12_stats', mockGlobals
 );
 
 const importOldHTML = Store.importOldHTML.bind(Store);
