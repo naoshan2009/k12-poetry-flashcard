@@ -36,15 +36,15 @@
     <button class="icon-btn mode-btn" id="reciteModeBtn" onclick="App.toggleReciteMode()" title="背诵模式" aria-label="背诵模式">📖</button>
     <button class="icon-btn mode-btn" id="randomModeBtn" onclick="App.toggleRandomMode()" title="随机打乱" aria-label="随机打乱">🔀</button>
     <span class="bar-sep">|</span>
-    <button class="icon-btn" onclick="toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
+    <button class="icon-btn" onclick="UI.toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
     <button class="icon-btn" onclick="showStats()" title="学习统计" aria-label="学习统计">📊</button>
     <button class="icon-btn" onclick="showWebDAVSettings()" title="坚果云同步" aria-label="坚果云同步">☁️</button>
     <button class="icon-btn" onclick="showAzureTTSSettings()" title="Azure语音" aria-label="Azure语音">🎤</button>
     <span class="bar-sep">|</span>
-    <button class="icon-btn" id="homeBtn" onclick="goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
+    <button class="icon-btn" id="homeBtn" onclick="App.goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
     <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色/浅色" aria-label="切换主题">🌙</button>
     <button class="icon-btn mode-btn" id="autoDarkBtn" onclick="UI.toggleAutoDark()" title="定时深色 (18-7)" aria-label="定时深色">⏰</button>
-    <button class="icon-btn" onclick="showHelp()" title="快捷键帮助" aria-label="帮助">❓</button>
+    <button class="icon-btn" onclick="UI.showHelp()" title="快捷键帮助" aria-label="帮助">❓</button>
   </div>
 
   <div class="auto-dark-bar" id="autoDarkBar">
@@ -61,7 +61,7 @@
   <!-- Filter summary + collapsible panel -->
   <div class="filter-summary" id="filterSummary">
     <span class="filter-summary-text" id="filterSummaryText"><b>学段</b> 全部 · <b>体裁</b> 全部 · <b>朝代</b> 全部</span>
-    <button class="filter-summary-toggle" onclick="toggleFilterPanel()" id="filterToggle">筛选</button>
+    <button class="filter-summary-toggle" onclick="UI.toggleFilterPanel()" id="filterToggle">筛选</button>
   </div>
 
   <div class="filter-panel" id="filterPanel">
@@ -122,8 +122,8 @@
   <div class="resume-bar" id="resumeBar">
     <span>📖 有上次的学习进度</span>
     <div class="resume-actions">
-      <button class="resume-yes" onclick="resumeProgress()">继续</button>
-      <button class="resume-no" onclick="clearAndStart()">重新开始</button>
+      <button class="resume-yes" onclick="App.resumeProgress()">继续</button>
+      <button class="resume-no" onclick="App.clearAndStart()">重新开始</button>
     </div>
   </div>
 
@@ -174,7 +174,7 @@
   <div class="empty-msg" id="emptyMsg">
     <div style="font-size:40px;margin-bottom:12px">📭</div>
     <div>当前筛选条件下没有诗文</div>
-    <button class="util-btn" style="margin-top:12px" onclick="resetAllFilters()">重置筛选</button>
+    <button class="util-btn" style="margin-top:12px" onclick="App.resetAllFilters()">重置筛选</button>
   </div>
 
   <!-- Welcome -->
@@ -197,9 +197,9 @@
         <div class="insight-label">掌握率</div>
       </div>
     </div>
-    <button class="btn-start" onclick="startLearning()">开始学习</button>
+    <button class="btn-start" onclick="App.startLearning()">开始学习</button>
     <button class="btn-import-csv" onclick="document.getElementById('csvInput').click()">导入自定义 CSV</button>
-    <input type="file" class="csv-input" id="csvInput" accept=".csv" onchange="if(this.files[0])importCSV(this.files[0]);this.value=''">
+    <input type="file" class="csv-input" id="csvInput" accept=".csv" onchange="if(this.files[0])App.importCSV(this.files[0]);this.value=''">
   </div>
 
   <!-- Completion -->
@@ -214,13 +214,13 @@
     </div>
     <div class="study-time">用时 <span id="studyTime">0秒</span></div>
     <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="util-btn" onclick="startLearning()">再来一轮</button>
-      <button class="util-btn" onclick="resetAllFilters();startLearning()">切换筛选</button>
+      <button class="util-btn" onclick="App.startLearning()">再来一轮</button>
+      <button class="util-btn" onclick="App.resetAllFilters();App.startLearning()">切换筛选</button>
     </div>
   </div>
 
   <!-- Help modal -->
-  <div class="modal-overlay" id="helpModal" onclick="if(event.target===this)hideHelp()">
+  <div class="modal-overlay" id="helpModal" onclick="if(event.target===this)UI.hideHelp()">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <h3 id="helpTitle">⌨️ 快捷键</h3>
       <ul class="shortcut-list">
@@ -242,7 +242,7 @@
       <p><strong>困难</strong>：有点印象 → 稍后复习</p>
       <p><strong>熟悉</strong>：基本记得 → 排到队尾</p>
       <p><strong>掌握</strong>：完全记住 → 本轮移除</p>
-      <button class="modal-close" onclick="hideHelp()">知道了</button>
+      <button class="modal-close" onclick="UI.hideHelp()">知道了</button>
     </div>
   </div>
 
@@ -298,10 +298,10 @@
   <!-- Speech button overlay -->
   <div class="btn-area" id="btnArea">
     <div class="btn-row" id="srsButtons">
-      <button class="btn-again" onclick="rateCard('again')" id="btnAgain" aria-label="生疏">生疏 (1)</button>
-      <button class="btn-hard" onclick="rateCard('hard')" id="btnHard" aria-label="困难">困难 (2)</button>
-      <button class="btn-good" onclick="rateCard('good')" id="btnGood" aria-label="熟悉">熟悉 (3)</button>
-      <button class="btn-easy" onclick="rateCard('easy')" id="btnEasy" aria-label="掌握">掌握 (4)</button>
+      <button class="btn-again" onclick="App.rateCard('again')" id="btnAgain" aria-label="生疏">生疏 (1)</button>
+      <button class="btn-hard" onclick="App.rateCard('hard')" id="btnHard" aria-label="困难">困难 (2)</button>
+      <button class="btn-good" onclick="App.rateCard('good')" id="btnGood" aria-label="熟悉">熟悉 (3)</button>
+      <button class="btn-easy" onclick="App.rateCard('easy')" id="btnEasy" aria-label="掌握">掌握 (4)</button>
     </div>
     <div class="util-row">
       <button class="util-btn" id="speakBtn" onclick="speakCurrent()" aria-label="朗读">🔊 朗读 (R)</button>

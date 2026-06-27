@@ -921,30 +921,18 @@ const App = {
 };
 
 // 全局函数映射（用于HTML onclick）
-function toggleSearch() { UI.toggleSearch(); }
-function showHelp() { UI.showHelp(); }
-function hideHelp() { UI.hideHelp(); }
-function toggleFilterPanel() { UI.toggleFilterPanel(); }
-function resetAllFilters() { App.resetAllFilters(); }
-function startLearning() { App.startLearning(); }
-function resumeProgress() { App.resumeProgress(); }
-function clearAndStart() { App.clearAndStart(); }
-function goHome() { App.goHome(); }
 function flipCard(e) { if(e&&e.target&&e.target.closest('.fav-btn,.annotation-toggle,.annotation-content'))return; App.flipCard(); }
-function rateCard(level) { App.rateCard(level); }
 function speakCurrent() {
   if (App.poems.length && App.currentIndex < App.poems.length) {
     const poem = App.poems[App.currentIndex];
     Speech.speak(poem.c, poem.g);
   }
 }
-function doSearch() { App.doSearch(); }
 function clearSearch() {
   $('searchInput').value = '';
   App.searchQuery = '';
   $('searchInput').focus();
 }
-function importCSV(file) { App.importCSV(file); }
 
 function exportData() {
   try {
