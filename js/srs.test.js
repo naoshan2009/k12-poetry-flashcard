@@ -2,17 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock globals that srs.js depends on
 const mockStates = {};
-vi.stubGlobal('loadSRSStates', () => ({ ...mockStates }));
-vi.stubGlobal('getPoemSRSState', (poem) => {
-  const key = `${poem.t}|${poem.a}`;
-  return mockStates[key] || { interval: 0, repetitions: 0, easeFactor: 2.5, nextReview: 0 };
-});
-vi.stubGlobal('savePoemSRSState', (poem, state) => {
-  const key = `${poem.t}|${poem.a}`;
-  mockStates[key] = state;
+vi.stubGlobal('Store', {
+  loadSRSStates: () => ({ ...mockStates }),
+  getPoemSRSState: (poem) => {
+    const key = `${poem.t}|${poem.a}`;
+    return mockStates[key] || { interval: 0, repetitions: 0, easeFactor: 2.5, nextReview: 0 };
+  },
+  savePoemSRSState: (poem, state) => {
+    const key = `${poem.t}|${poem.a}`;
+    mockStates[key] = state;
+  },
+  getPoemSRSKey: (poem) => `${poem.t}|${poem.a}`
 });
 vi.stubGlobal('UI', { showToast: vi.fn() });
-vi.stubGlobal('getPoemSRSKey', (poem) => `${poem.t}|${poem.a}`);
 
 // Import srs.js by evaluating it (it uses globals, not ESM exports)
 import { readFileSync } from 'fs';
@@ -20,9 +22,9 @@ import { join } from 'path';
 
 const srsCode = readFileSync(join(import.meta.dirname, 'srs.js'), 'utf-8');
 const _srsTarget = {};
-const fn = new Function('_srsTarget', 'loadSRSStates', 'getPoemSRSState', 'savePoemSRSState', 'UI', 'getPoemSRSKey',
+const fn = new Function('_srsTarget', 'Store', 'UI',
   srsCode.replace('const SRS = {', '_srsTarget.SRS = {') + '\nreturn _srsTarget.SRS;');
-fn(_srsTarget, globalThis.loadSRSStates, globalThis.getPoemSRSState, globalThis.savePoemSRSState, globalThis.UI, globalThis.getPoemSRSKey);
+fn(_srsTarget, globalThis.Store, globalThis.UI);
 const SRS = _srsTarget.SRS;
 
 const poem = (t, a) => ({ t, a });

@@ -56,7 +56,7 @@ const SRS = {
 
   sortQueueBySRS(queue) {
     const now = Date.now();
-    const states = loadSRSStates();
+    const states = Store.loadSRSStates();
     const def = this.DEFAULT_STATE;
 
     const immediate = [];
@@ -65,7 +65,7 @@ const SRS = {
 
     for (let i = 0, len = queue.length; i < len; i++) {
       const poem = queue[i];
-      const key = getPoemSRSKey(poem);
+      const key = Store.getPoemSRSKey(poem);
       const state = states[key] || def;
       if (state.interval === 0) {
         immediate.push(poem);
@@ -79,8 +79,8 @@ const SRS = {
     if (overdue.length > 1) {
       const statesMap = states;
       overdue.sort((a, b) => {
-        const sA = statesMap[getPoemSRSKey(a)] || def;
-        const sB = statesMap[getPoemSRSKey(b)] || def;
+        const sA = statesMap[Store.getPoemSRSKey(a)] || def;
+        const sB = statesMap[Store.getPoemSRSKey(b)] || def;
         return sA.nextReview - sB.nextReview;
       });
     }
@@ -92,9 +92,9 @@ const SRS = {
     if (!queue.length || currentIndex >= queue.length) return queue;
 
     const poem = queue[currentIndex];
-    const currentState = getPoemSRSState(poem);
+    const currentState = Store.getPoemSRSState(poem);
     const newState = this.calculateNextReview(quality, currentState);
-    savePoemSRSState(poem, newState);
+    Store.savePoemSRSState(poem, newState);
 
     const newQueue = queue.slice();
     newQueue.splice(currentIndex, 1);
@@ -117,7 +117,7 @@ const SRS = {
   STATUS_LEARNING: { status: 'learning', label: '学习中', color: '#d4a017' },
 
   getPoemStatus(poem) {
-    const state = getPoemSRSState(poem);
+    const state = Store.getPoemSRSState(poem);
     if (state.interval === 0) return this.STATUS_NEW;
     if (Date.now() >= state.nextReview) return this.STATUS_OVERDUE;
     if (state.repetitions >= 5) return this.STATUS_MASTERED;

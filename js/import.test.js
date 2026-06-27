@@ -10,12 +10,17 @@ const patchedCode = storageCode.replace(/window\.addEventListener/g, 'globalThis
 const mockGlobals = { _noop: () => {} };
 
 // Create a function to evaluate the storage code with mocks
-const evalStorage = new Function('localStorage', 'UI', 'document', 'STORAGE_KEY', 'FAVORITES_KEY', 'ALL', 'globalThis',
-  patchedCode + '\nreturn { importOldHTML, _parseOldPoemData, _parseOldPoemObj, _normalizeOldPoem };');
+const evalStorage = new Function('localStorage', 'UI', 'document', 'STORAGE_KEY', 'FAVORITES_KEY', 'ALL', 'SRS_STORAGE_KEY', 'SRS_SAVE_DELAY', 'STATS_KEY', 'GENRE_LABELS', 'globalThis',
+  patchedCode + '\nreturn Store;');
 
-const { importOldHTML, _parseOldPoemData, _parseOldPoemObj, _normalizeOldPoem } = evalStorage(
-  {}, { showToast: () => {} }, { addEventListener: () => {} }, 'k12_poems_v1', 'k12_favorites', 'all', mockGlobals
+const Store = evalStorage(
+  {}, { showToast: () => {} }, { addEventListener: () => {} }, 'k12_poems_v1', 'k12_favorites', 'all', 'k12_srs_states', 500, 'k12_stats', {}, mockGlobals
 );
+
+const importOldHTML = Store.importOldHTML.bind(Store);
+const _parseOldPoemData = Store._parseOldPoemData.bind(Store);
+const _parseOldPoemObj = Store._parseOldPoemObj.bind(Store);
+const _normalizeOldPoem = Store._normalizeOldPoem.bind(Store);
 
 describe('importOldHTML', () => {
   it('从textarea提取诗文数据', () => {

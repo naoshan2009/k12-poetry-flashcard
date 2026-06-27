@@ -265,7 +265,7 @@ const WebDAV = {
     try {
       const content = await this.download(filename);
       if (content) {
-        const keys = importAllData(content);
+        const keys = Store.importAllData(content);
         return keys;
       }
       return null;
@@ -356,7 +356,7 @@ const WebDAV = {
       console.log('[WebDAV] Starting sync upload...');
       
       // 导出当前数据
-      const data = exportAllData();
+      const data = Store.exportAllData();
       const date = new Date().toISOString().slice(0, 10);
       const filename = 'k12_poems_backup_' + date + '.json';
       console.log('[WebDAV] Filename:', filename);
@@ -389,7 +389,7 @@ const WebDAV = {
     if (!this.autoSync.enabled || !this.isConfigured()) return;
 
     try {
-      const data = exportAllData();
+      const data = Store.exportAllData();
       const date = new Date().toISOString().slice(0, 10);
       const filename = 'k12_poems_backup_' + date + '.json';
 

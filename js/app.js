@@ -17,7 +17,7 @@ const App = {
 
   async init() {
     UI.loadTheme();
-    loadFavorites();
+    Store.loadFavorites();
 
     const loaded = await this.loadPoemsData();
     if (!loaded) return;
@@ -50,7 +50,7 @@ const App = {
       Speech.init();
       this.bindTouch();
 
-      const saved = loadProgress();
+      const saved = Store.loadProgress();
       if (saved) {
         $('resumeBar').classList.add('show');
       } else {
@@ -290,8 +290,8 @@ const App = {
       if (f.stage !== ALL && p.s !== f.stage) continue;
       if (f.genre !== ALL && p.g !== f.genre) continue;
       if (f.dynasty !== ALL && (Array.isArray(f.dynasty) ? !f.dynasty.includes(p.d) : p.d !== f.dynasty)) continue;
-      if (favM && !isFavorite(p)) continue;
-      if (mistM && !mistakes.has(getPoemSRSKey(p))) continue;
+      if (favM && !Store.isFavorite(p)) continue;
+      if (mistM && !mistakes.has(Store.getPoemSRSKey(p))) continue;
       filtered.push(p);
     }
 
@@ -402,7 +402,7 @@ const App = {
   },
 
   _getCountdownText(p) {
-    const srsState = getPoemSRSState(p);
+    const srsState = Store.getPoemSRSState(p);
     if (srsState.interval === 0) return '';
     const now = Date.now();
     if (now >= srsState.nextReview) return '📖 待复习';
@@ -441,14 +441,14 @@ const App = {
 
     if (level === 'again' || level === 'hard') {
       const p = this.poems[this.currentIndex];
-      this.mistakes.add(getPoemSRSKey(p));
+      this.mistakes.add(Store.getPoemSRSKey(p));
     }
 
     const quality = level === 'again' ? 0 : level === 'hard' ? 1 : level === 'good' ? 2 : 3;
     const ratedPoem = this.poems[this.currentIndex];
     this.poems = SRS.processRating(this.poems, this.currentIndex, quality);
     
-    updateStatsOnRate(ratedPoem, level);
+    Store.updateStatsOnRate(ratedPoem, level);
 
     if (this.currentIndex >= this.poems.length) {
       this.showComplete();
@@ -457,7 +457,7 @@ const App = {
 
     UI.updateProgress(this.currentIndex, this.poems.length, this.stats);
     this.showCard();
-    saveProgress(this.poems, this.currentIndex, this.stats);
+    Store.saveProgress(this.poems, this.currentIndex, this.stats);
     
     // 自动同步
     if (typeof WebDAV !== 'undefined') {
@@ -468,17 +468,17 @@ const App = {
   showComplete() {
     const elapsed = this.studyStartTime ? Math.round((Date.now() - this.studyStartTime) / 1000) : 0;
     UI.showComplete(this.stats, elapsed);
-    updateStudyTime(elapsed);
-    const rate = calcMasteryPercent(this.allPoems, this.stats.mastered);
-    updateDailyRate(rate);
-    clearProgress();
+    Store.updateStudyTime(elapsed);
+    const rate = Store.calcMasteryPercent(this.allPoems, this.stats.mastered);
+    Store.updateDailyRate(rate);
+    Store.clearProgress();
   },
 
   toggleFav() {
     if (!this.poems.length || this.currentIndex >= this.poems.length) return;
     const p = this.poems[this.currentIndex];
-    const added = toggleFavorite(p);
-    saveFavorites();
+    const added = Store.toggleFavorite(p);
+    Store.saveFavorites();
     this.updateFavBtn();
     UI.showToast(added ? '⭐ 已收藏' : '已取消收藏');
   },
@@ -486,7 +486,7 @@ const App = {
   updateFavBtn() {
     if (!this.poems.length || this.currentIndex >= this.poems.length) return;
     const p = this.poems[this.currentIndex];
-    UI.updateFavBtn(p, isFavorite(p));
+    UI.updateFavBtn(p, Store.isFavorite(p));
   },
 
   speakCurrent() {
@@ -505,9 +505,9 @@ const App = {
   searchQuery: '',
 
   showWelcomeInsights() {
-    const reviewCount = getTodayReviewCount();
-    const stats = loadStats();
-    const rate = calcMasteryPercent(this.allPoems, stats.mastered);
+    const reviewCount = Store.getTodayReviewCount();
+    const stats = Store.loadStats();
+    const rate = Store.calcMasteryPercent(this.allPoems, stats.mastered);
     setTxt('todayReviewCount', reviewCount);
     setTxt('streakCount', (stats.streak || 0) + '天');
     setTxt('masteryRate', rate + '%');
@@ -551,7 +551,7 @@ const App = {
     UI.showElement('btnArea');
     UI.updateProgress(this.currentIndex, this.poems.length, this.stats);
     this.showCard();
-    saveProgress(this.poems, this.currentIndex, this.stats);
+    Store.saveProgress(this.poems, this.currentIndex, this.stats);
     UI.showToast(`找到 ${matches.length} 篇`);
   },
 
@@ -575,7 +575,7 @@ const App = {
   },
 
   resumeProgress() {
-    const d = loadProgress();
+    const d = Store.loadProgress();
     if (!d) {
       this.startLearning();
       return;
@@ -599,7 +599,7 @@ const App = {
   },
 
   clearAndStart() {
-    clearProgress();
+    Store.clearProgress();
     const rb = $('resumeBar');
     if (rb) rb.classList.remove('show');
     this.resetAllFilters();
@@ -624,12 +624,12 @@ const App = {
       UI.showToast('未识别到有效数据');
       return;
     }
-    const existing = new Set(this.allPoems.map(p => getPoemSRSKey(p)));
+    const existing = new Set(this.allPoems.map(p => Store.getPoemSRSKey(p)));
     let added = 0;
     for (const p of imported) {
-      if (!existing.has(getPoemSRSKey(p))) {
+      if (!existing.has(Store.getPoemSRSKey(p))) {
         this.allPoems.push(p);
-        existing.add(getPoemSRSKey(p));
+        existing.add(Store.getPoemSRSKey(p));
         added++;
       }
     }
@@ -677,7 +677,7 @@ const App = {
     reader.onload = e => {
       try {
         const htmlText = e.target.result;
-        const imported = importOldHTML(htmlText);
+        const imported = Store.importOldHTML(htmlText);
         this._mergeImportedPoems(imported, '从旧版导入');
       } catch (err) {
         console.error('Old HTML parse error:', err);
@@ -941,9 +941,9 @@ window.diagnoseWebDAV = () => WebDAV.diagnose();
 const Data = {
   exportBackup() {
     try {
-      const json = exportAllData();
+      const json = Store.exportAllData();
       const date = new Date().toISOString().slice(0, 10);
-      downloadFile(json, '古诗文记诵卡_备份_' + date + '.json', 'application/json');
+      Store.downloadFile(json, '古诗文记诵卡_备份_' + date + '.json', 'application/json');
       UI.showToast('✅ 备份已导出');
     } catch (e) {
       UI.showToast('导出失败: ' + e.message);
@@ -952,9 +952,9 @@ const Data = {
 
   exportAnki() {
     try {
-      const content = exportAnkiFormat(App.allPoems);
+      const content = Store.exportAnkiFormat(App.allPoems);
       const date = new Date().toISOString().slice(0, 10);
-      downloadFile(content, '古诗文记诵卡_Anki_' + date + '.txt', 'text/plain');
+      Store.downloadFile(content, '古诗文记诵卡_Anki_' + date + '.txt', 'text/plain');
       UI.showToast('✅ Anki 格式已导出');
     } catch (e) {
       UI.showToast('导出失败: ' + e.message);
@@ -970,7 +970,7 @@ const Data = {
     reader.onerror = () => UI.showToast('文件读取失败');
     reader.onload = e => {
       try {
-        const keys = importAllData(e.target.result);
+        const keys = Store.importAllData(e.target.result);
         UI.showToast('✅ 已恢复: ' + keys.join('、'));
         setTimeout(() => location.reload(), 800);
       } catch (err) {
