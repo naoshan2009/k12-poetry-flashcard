@@ -6,7 +6,7 @@ const WebDAV = {
     server: 'https://dav.jianguoyun.com/dav/',
     username: '',
     password: '',
-    folder: ''  // 留空表示上传到根目录
+    folder: '/记诵卡/'
   },
 
   // 判断是否使用代理（本地开发时走代理绕过CORS）
@@ -370,7 +370,10 @@ const WebDAV = {
       const date = new Date().toISOString().slice(0, 10);
       const filename = 'k12_poems_backup_' + date + '.json';
       console.log('[WebDAV] Filename:', filename);
-      
+
+      // 确保文件夹存在
+      await this.createFolder();
+
       // 上传
       const success = await this.upload(filename, data);
       console.log('[WebDAV] Upload result:', success);

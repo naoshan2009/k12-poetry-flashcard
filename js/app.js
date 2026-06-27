@@ -1188,9 +1188,9 @@ function saveWebDAVSettings() {
     server: $('webdavServer').value.trim(),
     username: $('webdavUsername').value.trim(),
     password: $('webdavPassword').value.trim(),
-    folder: $('webdavFolder').value.trim()  // 可选，留空则保存到根目录
+    folder: $('webdavFolder').value.trim() || '/记诵卡/'
   };
-  
+
   WebDAV.saveConfig(config);
   UI.showToast('✅ 设置已保存');
   updateWebDAVStatus();
@@ -1214,10 +1214,10 @@ async function testWebDAVConnection() {
     server: $('webdavServer').value.trim(),
     username: $('webdavUsername').value.trim(),
     password: $('webdavPassword').value.trim(),
-    folder: $('webdavFolder').value.trim()  // 可选，留空则保存到根目录
+    folder: $('webdavFolder').value.trim() || '/记诵卡/'
   };
   WebDAV.saveConfig(config);
-  
+
   try {
     const success = await WebDAV.testConnection();
     if (success) {
