@@ -131,13 +131,13 @@
   <div class="search-wrap" id="searchWrap">
     <div class="search-inner">
       <input class="search-input" id="searchInput" placeholder="搜索诗题或作者..." oninput="UI.updateSearchClear()" aria-label="搜索诗题或作者">
-      <button class="search-clear" id="searchClear" onclick="clearSearch()" title="清除搜索" aria-label="清除搜索">✕</button>
+      <button class="search-clear" id="searchClear" onclick="App.clearSearch()" title="清除搜索" aria-label="清除搜索">✕</button>
     </div>
   </div>
 
   <!-- Card area -->
   <div class="card-area" id="cardArea">
-    <div class="card-container" id="cardContainer" onclick="flipCard(event)" role="button" tabindex="0" aria-label="诗文卡片，按空格键翻转">
+    <div class="card-container" id="cardContainer" onclick="App.flipCard(event)" role="button" tabindex="0" aria-label="诗文卡片，按空格键翻转">
       <div class="card-inner" id="cardInner">
         <div class="card-face card-front" id="cardFront">
           <div class="border-frame"></div>
@@ -304,8 +304,8 @@
       <button class="btn-easy" onclick="App.rateCard('easy')" id="btnEasy" aria-label="掌握">掌握 (4)</button>
     </div>
     <div class="util-row">
-      <button class="util-btn" id="speakBtn" onclick="speakCurrent()" aria-label="朗读">🔊 朗读 (R)</button>
-      <button class="util-btn" onclick="flipCard(event)" aria-label="翻转卡片">🔄 翻转 (Space)</button>
+      <button class="util-btn" id="speakBtn" onclick="App.speakCurrent()" aria-label="朗读">🔊 朗读 (R)</button>
+      <button class="util-btn" onclick="App.flipCard(event)" aria-label="翻转卡片">🔄 翻转 (Space)</button>
     </div>
   </div>
 </div>
