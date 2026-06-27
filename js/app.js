@@ -1188,7 +1188,7 @@ function saveWebDAVSettings() {
     server: $('webdavServer').value.trim(),
     username: $('webdavUsername').value.trim(),
     password: $('webdavPassword').value.trim(),
-    folder: $('webdavFolder').value.trim() || '/记诵卡/'
+    folder: $('webdavFolder').value.trim()  // 可选，留空则保存到根目录
   };
   
   WebDAV.saveConfig(config);
@@ -1201,6 +1201,9 @@ function toggleAutoSync(enabled) {
   UI.showToast(enabled ? '✅ 自动同步已开启' : '自动同步已关闭');
 }
 
+// 暴露诊断函数到全局
+window.diagnoseWebDAV = () => WebDAV.diagnose();
+
 async function testWebDAVConnection() {
   const resultEl = $('webdavTestResult');
   resultEl.textContent = '测试连接中...';
@@ -1211,16 +1214,21 @@ async function testWebDAVConnection() {
     server: $('webdavServer').value.trim(),
     username: $('webdavUsername').value.trim(),
     password: $('webdavPassword').value.trim(),
-    folder: $('webdavFolder').value.trim() || '/记诵卡/'
+    folder: $('webdavFolder').value.trim()  // 可选，留空则保存到根目录
   };
   WebDAV.saveConfig(config);
   
-  const success = await WebDAV.testConnection();
-  if (success) {
-    resultEl.textContent = '✅ 连接成功';
-    resultEl.style.color = 'var(--jade)';
-  } else {
-    resultEl.textContent = '❌ 连接失败，请检查配置';
+  try {
+    const success = await WebDAV.testConnection();
+    if (success) {
+      resultEl.textContent = '✅ 连接成功';
+      resultEl.style.color = 'var(--jade)';
+    } else {
+      resultEl.innerHTML = '❌ 连接失败<br><small>请检查：1.用户名(邮箱) 2.应用密码 3.网络连接</small>';
+      resultEl.style.color = 'var(--cinnabar)';
+    }
+  } catch (e) {
+    resultEl.innerHTML = '❌ 连接异常<br><small>' + (e.message || '未知错误') + '</small>';
     resultEl.style.color = 'var(--cinnabar)';
   }
 }
@@ -1248,20 +1256,51 @@ async function webdavSyncDownload() {
     showWebDAVSettings();
     return;
   }
-  
+
   UI.showToast('正在获取文件列表...');
   const files = await WebDAV.listFiles();
-  
+
   if (files.length === 0) {
     UI.showToast('云端没有备份文件');
     return;
   }
-  
-  // 选择最新的文件下载
-  const latest = files.sort((a, b) => b.name.localeCompare(a.name))[0];
-  UI.showToast('正在下载: ' + latest.name);
-  
-  const keys = await WebDAV.syncDownload(latest.name);
+
+  // 按文件名倒序排列（最新的在前）
+  files.sort((a, b) => b.name.localeCompare(a.name));
+
+  // 如果只有一个文件，直接下载
+  if (files.length === 1) {
+    await doWebDAVDownload(files[0].name);
+    return;
+  }
+
+  // 多个文件时弹出选择框
+  const listHtml = files.map((f, i) => {
+    const date = f.lastModified ? new Date(f.lastModified).toLocaleString('zh-CN') : '';
+    return `<div class="webdav-file-item" onclick="doWebDAVDownload('${f.name.replace(/'/g, "\\'")}')" style="padding:8px;border:1px solid var(--paper-dark);border-radius:4px;cursor:pointer;margin-bottom:4px;font-size:12px">
+      <div style="font-weight:500">${f.name}</div>
+      ${date ? `<div style="color:var(--ink-muted);font-size:10px">${date}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay show';
+  overlay.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    <h3 style="margin-top:0;font-size:13px">📥 选择备份文件</h3>
+    <div style="max-height:300px;overflow-y:auto">${listHtml}</div>
+    <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">取消</button>
+  </div>`;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+}
+
+async function doWebDAVDownload(filename) {
+  // 关闭选择弹窗
+  const overlay = document.querySelector('.modal-overlay.show');
+  if (overlay) overlay.remove();
+
+  UI.showToast('正在下载: ' + filename);
+  const keys = await WebDAV.syncDownload(filename);
   if (keys) {
     UI.showToast('✅ 下载成功，正在刷新...');
     setTimeout(() => location.reload(), 800);

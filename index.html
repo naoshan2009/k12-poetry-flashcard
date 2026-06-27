@@ -338,8 +338,8 @@
       <input type="password" id="webdavPassword" placeholder="在坚果云生成的应用密码" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
     </div>
     <div style="margin-bottom:12px">
-      <label style="font-size:11px;display:block;margin-bottom:4px">同步文件夹</label>
-      <input type="text" id="webdavFolder" value="/记诵卡/" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
+      <label style="font-size:11px;display:block;margin-bottom:4px">同步文件夹（可选，留空则保存到根目录）</label>
+      <input type="text" id="webdavFolder" value="" placeholder="例如：/记诵卡/" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
     </div>
     <div style="display:flex;gap:8px">
       <button class="util-btn" onclick="testWebDAVConnection()" style="flex:1">🔗 测试连接</button>
