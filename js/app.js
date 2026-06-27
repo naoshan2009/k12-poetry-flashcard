@@ -37,6 +37,14 @@ const App = {
 
       $('favBtn').onclick = () => this.toggleFav();
 
+      const aw = $('annotationWrapper');
+      if (aw) aw.addEventListener('click', (e) => {
+        const area = e.target.closest('.annotation-area');
+        if (!area) return;
+        const content = area.querySelector('.annotation-content');
+        if (content) content.classList.toggle('show');
+      });
+
       // annotation handled outside card - no cardBack listener needed
 
       Speech.init();
@@ -391,12 +399,6 @@ const App = {
     aw.innerHTML = UI.renderAnnotation(p) || '<div class="annotation-area"><div class="annotation-toggle">📖 审音与朗读</div><div class="annotation-content"><div class="ann-section"><div style="padding:8px 12px;font-size:11px;color:var(--ink-muted)">暂无审音与朗读信息</div></div></div></div>';
     if (aout) aout.style.display = '';
     aw.querySelectorAll('.annotation-content').forEach(el => el.classList.remove('show'));
-    aw.onclick = (e) => {
-      const area = e.target.closest('.annotation-area');
-      if (!area) return;
-      const content = area.querySelector('.annotation-content');
-      if (content) content.classList.toggle('show');
-    };
   },
 
   _getCountdownText(p) {
