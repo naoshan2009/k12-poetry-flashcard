@@ -12,6 +12,7 @@ vi.stubGlobal('savePoemSRSState', (poem, state) => {
   mockStates[key] = state;
 });
 vi.stubGlobal('UI', { showToast: vi.fn() });
+vi.stubGlobal('getPoemSRSKey', (poem) => `${poem.t}|${poem.a}`);
 
 // Import srs.js by evaluating it (it uses globals, not ESM exports)
 import { readFileSync } from 'fs';
@@ -19,9 +20,9 @@ import { join } from 'path';
 
 const srsCode = readFileSync(join(import.meta.dirname, 'srs.js'), 'utf-8');
 const _srsTarget = {};
-const fn = new Function('_srsTarget', 'loadSRSStates', 'getPoemSRSState', 'savePoemSRSState', 'UI',
+const fn = new Function('_srsTarget', 'loadSRSStates', 'getPoemSRSState', 'savePoemSRSState', 'UI', 'getPoemSRSKey',
   srsCode.replace('const SRS = {', '_srsTarget.SRS = {') + '\nreturn _srsTarget.SRS;');
-fn(_srsTarget, globalThis.loadSRSStates, globalThis.getPoemSRSState, globalThis.savePoemSRSState, globalThis.UI);
+fn(_srsTarget, globalThis.loadSRSStates, globalThis.getPoemSRSState, globalThis.savePoemSRSState, globalThis.UI, globalThis.getPoemSRSKey);
 const SRS = _srsTarget.SRS;
 
 const poem = (t, a) => ({ t, a });

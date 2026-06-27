@@ -283,7 +283,7 @@ const App = {
       if (f.genre !== ALL && p.g !== f.genre) continue;
       if (f.dynasty !== ALL && (Array.isArray(f.dynasty) ? !f.dynasty.includes(p.d) : p.d !== f.dynasty)) continue;
       if (favM && !isFavorite(p)) continue;
-      if (mistM && !mistakes.has(`${p.t}|${p.a}`)) continue;
+      if (mistM && !mistakes.has(getPoemSRSKey(p))) continue;
       filtered.push(p);
     }
 
@@ -438,7 +438,7 @@ const App = {
 
     if (level === 'again' || level === 'hard') {
       const p = this.poems[this.currentIndex];
-      this.mistakes.add(`${p.t}|${p.a}`);
+      this.mistakes.add(getPoemSRSKey(p));
     }
 
     const quality = level === 'again' ? 0 : level === 'hard' ? 1 : level === 'good' ? 2 : 3;
@@ -466,10 +466,7 @@ const App = {
     const elapsed = this.studyStartTime ? Math.round((Date.now() - this.studyStartTime) / 1000) : 0;
     UI.showComplete(this.stats, elapsed);
     updateStudyTime(elapsed);
-    const mastery = getMasteryRate(this.allPoems);
-    const rate = mastery.learned > 0
-      ? Math.round(mastery.mastered / mastery.total * 100)
-      : Math.min(Math.round((this.stats.mastered || 0) / this.allPoems.length * 100), 100);
+    const rate = calcMasteryPercent(this.allPoems, this.stats.mastered);
     updateDailyRate(rate);
     clearProgress();
   },
@@ -501,10 +498,7 @@ const App = {
   showWelcomeInsights() {
     const reviewCount = getTodayReviewCount();
     const stats = loadStats();
-    const mastery = getMasteryRate(this.allPoems);
-    const rate = mastery.learned > 0
-      ? Math.round(mastery.mastered / mastery.total * 100)
-      : Math.min(Math.round((stats.mastered || 0) / this.allPoems.length * 100), 100);
+    const rate = calcMasteryPercent(this.allPoems, stats.mastered);
     setTxt('todayReviewCount', reviewCount);
     setTxt('streakCount', (stats.streak || 0) + '天');
     setTxt('masteryRate', rate + '%');
@@ -616,6 +610,32 @@ const App = {
     const welcome = $('welcome'); if (welcome) welcome.style.display = 'flex';
   },
 
+  _mergeImportedPoems(imported, label) {
+    if (!imported.length) {
+      UI.showToast('未识别到有效数据');
+      return;
+    }
+    const existing = new Set(this.allPoems.map(p => getPoemSRSKey(p)));
+    let added = 0;
+    for (const p of imported) {
+      if (!existing.has(getPoemSRSKey(p))) {
+        this.allPoems.push(p);
+        existing.add(getPoemSRSKey(p));
+        added++;
+      }
+    }
+    if (added > 0) {
+      $('poemCount').textContent = `${this.allPoems.length}篇`;
+      $('welcomeCount').textContent = `${this.allPoems.length}篇`;
+      UI.initDynastyFilters(this.allPoems);
+      this.bindAllFilterTags();
+      this.applyFilters();
+      UI.showToast(`${label} ${imported.length} 篇，新增 ${added} 篇`);
+    } else {
+      UI.showToast('导入完成（全部已存在，无新增）');
+    }
+  },
+
   importCSV(file) {
     if (!file || file.size > 5 * 1024 * 1024) {
       UI.showToast('文件过大或无效（最大5MB）');
@@ -628,32 +648,7 @@ const App = {
       try {
         const text = e.target.result;
         const imported = this._parseCSV(text);
-
-        if (imported.length > 0) {
-          const existing = new Set(this.allPoems.map(p => `${p.t}|${p.a}`));
-          let added = 0;
-
-          for (const p of imported) {
-            if (!existing.has(`${p.t}|${p.a}`)) {
-              this.allPoems.push(p);
-              existing.add(`${p.t}|${p.a}`);
-              added++;
-            }
-          }
-
-          if (added > 0) {
-            $('poemCount').textContent = `${this.allPoems.length}篇`;
-            $('welcomeCount').textContent = `${this.allPoems.length}篇`;
-            UI.initDynastyFilters(this.allPoems);
-            this.bindAllFilterTags();
-            this.applyFilters();
-            UI.showToast(`导入 ${imported.length} 篇，新增 ${added} 篇`);
-          } else {
-            UI.showToast('导入完成（全部已存在，无新增）');
-          }
-        } else {
-          UI.showToast('未识别到有效数据');
-        }
+        this._mergeImportedPoems(imported, '导入');
       } catch (err) {
         console.error('CSV parse error:', err);
         UI.showToast(`CSV解析失败：${err.message}`);
@@ -674,32 +669,7 @@ const App = {
       try {
         const htmlText = e.target.result;
         const imported = importOldHTML(htmlText);
-
-        if (imported.length > 0) {
-          const existing = new Set(this.allPoems.map(p => `${p.t}|${p.a}`));
-          let added = 0;
-
-          for (const p of imported) {
-            if (!existing.has(`${p.t}|${p.a}`)) {
-              this.allPoems.push(p);
-              existing.add(`${p.t}|${p.a}`);
-              added++;
-            }
-          }
-
-          if (added > 0) {
-            $('poemCount').textContent = `${this.allPoems.length}篇`;
-            $('welcomeCount').textContent = `${this.allPoems.length}篇`;
-            UI.initDynastyFilters(this.allPoems);
-            this.bindAllFilterTags();
-            this.applyFilters();
-            UI.showToast(`从旧版导入 ${imported.length} 篇，新增 ${added} 篇`);
-          } else {
-            UI.showToast('导入完成（全部已存在，无新增）');
-          }
-        } else {
-          UI.showToast('未识别到有效的诗文数据');
-        }
+        this._mergeImportedPoems(imported, '从旧版导入');
       } catch (err) {
         console.error('Old HTML parse error:', err);
         UI.showToast(`解析失败：${err.message}`);
@@ -1032,10 +1002,7 @@ function showStats() {
   setTxt('statsMastered', stats.mastered);
   setTxt('statsStreak', (stats.streak || 0) + '天');
 
-  const mastery = getMasteryRate(App.allPoems);
-  const rate = mastery.learned > 0
-    ? Math.round(mastery.mastered / mastery.total * 100)
-    : Math.min(Math.round((stats.mastered || 0) / App.allPoems.length * 100), 100);
+  const rate = calcMasteryPercent(App.allPoems, stats.mastered);
   setTxt('statsMastery', rate + '%');
   
   const weakList = $('weakPoemsList');

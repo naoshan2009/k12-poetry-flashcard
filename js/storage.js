@@ -50,7 +50,7 @@ let _srsSaveTimer = null;
 let _srsDirty = false;
 
 const loadSRSStates = () => {
-  if (_srsCache) return _srsCache;
+  if (_srsCache !== null) return _srsCache;
   try {
     const d = JSON.parse(localStorage.getItem(SRS_STORAGE_KEY));
     _srsCache = d && typeof d === 'object' ? d : {};
@@ -141,7 +141,7 @@ const saveFavorites = () => {
 };
 
 const toggleFavorite = (poem) => {
-  const key = `${poem.t}|${poem.a}`;
+  const key = getPoemSRSKey(poem);
   if (favorites.has(key)) {
     favorites.delete(key);
     return false;
@@ -152,7 +152,7 @@ const toggleFavorite = (poem) => {
 };
 
 const isFavorite = (poem) => {
-  const key = `${poem.t}|${poem.a}`;
+  const key = getPoemSRSKey(poem);
   return favorites.has(key);
 };
 
@@ -196,7 +196,7 @@ const updateStatsOnRate = (poem, level) => {
   }
   
   if (level === 'again' || level === 'hard') {
-    const key = `${poem.t}|${poem.a}`;
+    const key = getPoemSRSKey(poem);
     stats.weakPoems[key] = (stats.weakPoems[key] || 0) + 1;
   }
   
@@ -250,7 +250,7 @@ const getMasteryRate = (allPoems) => {
   let mastered = 0;
   let learned = 0;
   for (const p of allPoems) {
-    const key = `${p.t}|${p.a}`;
+    const key = getPoemSRSKey(p);
     const s = states[key];
     if (s) {
       learned++;
@@ -260,12 +260,19 @@ const getMasteryRate = (allPoems) => {
   return { mastered, learned, total: allPoems.length };
 };
 
+const calcMasteryPercent = (allPoems, fallbackMastered) => {
+  const mastery = getMasteryRate(allPoems);
+  return mastery.learned > 0
+    ? Math.round(mastery.mastered / mastery.total * 100)
+    : Math.min(Math.round((fallbackMastered || 0) / allPoems.length * 100), 100);
+};
+
 const getWeakPoems = (allPoems, limit) => {
   const stats = loadSRSStates();
   const weakList = [];
   
   allPoems.forEach(p => {
-    const key = `${p.t}|${p.a}`;
+    const key = getPoemSRSKey(p);
     const state = stats[key];
     if (state && state.repetitions < 3) {
       weakList.push({

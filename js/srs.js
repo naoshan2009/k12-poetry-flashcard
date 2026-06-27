@@ -65,7 +65,7 @@ const SRS = {
 
     for (let i = 0, len = queue.length; i < len; i++) {
       const poem = queue[i];
-      const key = `${poem.t}|${poem.a}`;
+      const key = getPoemSRSKey(poem);
       const state = states[key] || def;
       if (state.interval === 0) {
         immediate.push(poem);
@@ -79,8 +79,8 @@ const SRS = {
     if (overdue.length > 1) {
       const statesMap = states;
       overdue.sort((a, b) => {
-        const sA = statesMap[`${a.t}|${a.a}`] || def;
-        const sB = statesMap[`${b.t}|${b.a}`] || def;
+        const sA = statesMap[getPoemSRSKey(a)] || def;
+        const sB = statesMap[getPoemSRSKey(b)] || def;
         return sA.nextReview - sB.nextReview;
       });
     }
