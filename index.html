@@ -39,7 +39,7 @@
     <button class="icon-btn" onclick="UI.toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
     <button class="icon-btn" onclick="Stats.show()" title="学习统计" aria-label="学习统计">📊</button>
     <button class="icon-btn" onclick="WebDAV.showSettings()" title="坚果云同步" aria-label="坚果云同步">☁️</button>
-    <button class="icon-btn" onclick="AzureTTSUI.showSettings()" title="Azure语音" aria-label="Azure语音">🎤</button>
+    <button class="icon-btn" onclick="App.AzureTTSUI.showSettings()" title="Azure语音" aria-label="Azure语音">🎤</button>
     <span class="bar-sep">|</span>
     <button class="icon-btn" id="homeBtn" onclick="App.goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
     <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色/浅色" aria-label="切换主题">🌙</button>
@@ -282,8 +282,8 @@
       <div style="border-top:1px solid var(--paper-dark);margin-top:12px;padding-top:12px">
         <h3 style="margin-top:0;font-size:13px">📦 数据管理</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button class="util-btn" onclick="Data.exportBackup()">📤 导出备份</button>
-          <button class="util-btn" onclick="Data.exportAnki()">📋 导出Anki</button>
+          <button class="util-btn" onclick="App.Data.exportBackup()">📤 导出备份</button>
+          <button class="util-btn" onclick="App.Data.exportAnki()">📋 导出Anki</button>
           <button class="util-btn" onclick="document.getElementById('backupInput2').click()">📥 导入备份</button>
           <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">📂 导入旧版</button>
         </div>
@@ -399,11 +399,11 @@
       </select>
     </div>
     <div style="display:flex;gap:8px">
-      <button class="util-btn" onclick="AzureTTSUI.testConnection()" style="flex:1">🔗 测试连接</button>
-      <button class="util-btn" onclick="AzureTTSUI.saveSettings()" style="flex:1">💾 保存</button>
+      <button class="util-btn" onclick="App.AzureTTSUI.testConnection()" style="flex:1">🔗 测试连接</button>
+      <button class="util-btn" onclick="App.AzureTTSUI.saveSettings()" style="flex:1">💾 保存</button>
     </div>
     <div id="azureTTSResult" style="margin-top:8px;font-size:11px;text-align:center"></div>
-    <button class="modal-close" onclick="AzureTTSUI.hideSettings()">关闭</button>
+    <button class="modal-close" onclick="App.AzureTTSUI.hideSettings()">关闭</button>
   </div>
 </div>
 

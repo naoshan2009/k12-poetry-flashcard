@@ -937,8 +937,145 @@ const App = {
 // 暴露诊断函数到全局
 window.diagnoseWebDAV = () => WebDAV.diagnose();
 
+// Stats统计
+const Stats = {
+  show() {
+    const stats = Store.loadStats();
+    const weakPoems = Store.getWeakPoems(App.allPoems, 10);
+
+    const timeStr = this.formatTime(stats.totalTime);
+    Const.setTxt('statsTotalTime', timeStr);
+    Const.setTxt('statsSessions', stats.sessions);
+    Const.setTxt('statsMastered', stats.mastered);
+    Const.setTxt('statsStreak', (stats.streak || 0) + '天');
+
+    const rate = Store.calcMasteryPercent(App.allPoems, stats.mastered);
+    Const.setTxt('statsMastery', rate + '%');
+
+    const weakList = Const.$('weakPoemsList');
+    if (weakPoems.length === 0) {
+      weakList.innerHTML = '<div style="text-align:center;color:var(--ink-muted);padding:20px;font-size:12px">暂无薄弱诗文</div>';
+    } else {
+      weakList.innerHTML = weakPoems.map(function(item) {
+        return '<div class="weak-item">' +
+          '<div><span class="weak-item-title">' + PoemFormatter.escapeHtml(item.poem.t) + '</span> <span class="weak-item-author">' + PoemFormatter.escapeHtml(item.poem.a) + '</span></div>' +
+          '<span class="weak-item-count">掌握度: ' + item.repetitions + '/5</span>' +
+          '</div>';
+      }).join('');
+    }
+
+    this.renderHeatmap(stats);
+    const mf = Const.$('masteryFill');
+    if (mf) mf.style.width = rate + '%';
+    this.renderTrendChart(stats, rate);
+
+    Const.$('statsModal').classList.add('show');
+  },
+
+  hide() {
+    Const.$('statsModal').classList.remove('show');
+  },
+
+  formatTime(totalSeconds) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    if (hours > 0) return hours + '时' + mins + '分';
+    if (mins > 0) return mins + '分' + secs + '秒';
+    return secs + '秒';
+  },
+
+  renderHeatmap(stats) {
+    const heatmap = Const.$('heatmapWrap');
+    if (!heatmap) return;
+    const studyDates = stats.studyDates || {};
+    const today = new Date();
+    let cells = '';
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const count = studyDates[key] || 0;
+      const lvl = count === 0 ? '' : count <= 2 ? 'l1' : count <= 4 ? 'l2' : count <= 7 ? 'l3' : 'l4';
+      cells += '<div class="heatmap-cell ' + lvl + '" title="' + key + ': ' + count + '次"></div>';
+    }
+    heatmap.innerHTML = cells;
+  },
+
+  renderTrendChart(stats, rate) {
+    const tc = Const.$('trendChart');
+    if (!tc) return;
+    const dailyRates = stats.dailyRates || {};
+    const today = new Date();
+    const days = [];
+
+    let lastKnownRate = 0;
+
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const storedRate = dailyRates[key];
+
+      if (storedRate !== undefined) {
+        lastKnownRate = storedRate;
+        days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: storedRate, hasData: true });
+      } else {
+        days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: lastKnownRate, hasData: false });
+      }
+    }
+
+    if (Object.keys(dailyRates).length === 0) {
+      const studyDates = stats.studyDates || {};
+      let cumRate = 0;
+      const totalSessions = days.reduce((s, d) => s + (studyDates[d.label] || 0), 0);
+      const step = totalSessions > 0 ? rate / totalSessions : 0;
+
+      for (let i = 0; i < days.length; i++) {
+        const d = days[i];
+        const key = new Date(today);
+        key.setDate(key.getDate() - (29 - i));
+        const dateKey = key.toISOString().slice(0, 10);
+        const count = studyDates[dateKey] || 0;
+        if (count > 0) cumRate = Math.min(cumRate + count * step, rate);
+        d.rate = Math.round(cumRate);
+      }
+    }
+
+    const w = 280, h = 70, pad = 20;
+    const points = days.map((d, i) => ({
+      x: pad + (i / 29) * (w - pad * 2),
+      y: h - pad - (d.rate / 100) * (h - pad * 2),
+      label: d.label, rate: d.rate, hasData: d.hasData
+    }));
+
+    let pathD = 'M' + points[0].x.toFixed(1) + ',' + points[0].y.toFixed(1);
+    for (let i = 1; i < points.length; i++) {
+      pathD += ' L' + points[i].x.toFixed(1) + ',' + points[i].y.toFixed(1);
+    }
+    const areaD = pathD + ' L' + points[points.length - 1].x.toFixed(1) + ',' + (h - pad) + ' L' + points[0].x.toFixed(1) + ',' + (h - pad) + ' Z';
+
+    let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '">';
+    svg += '<defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cinnabar)"/><stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0"/></linearGradient></defs>';
+    svg += '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+    svg += '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+    svg += '<path d="' + areaD + '" class="trend-area"/>';
+    svg += '<path d="' + pathD + '" class="trend-line"/>';
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      if (p.hasData) svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" class="trend-dot"/>';
+    }
+    svg += '<text x="' + pad + '" y="' + (h - 4) + '" class="trend-label">' + points[0].label + '</text>';
+    svg += '<text x="' + (w - pad) + '" y="' + (h - 4) + '" class="trend-label" text-anchor="end">' + points[points.length - 1].label + '</text>';
+    svg += '<text x="' + pad + '" y="' + (pad - 4) + '" class="trend-label">100%</text>';
+    svg += '<text x="' + pad + '" y="' + (h / 2 + 4) + '" class="trend-label">50%</text>';
+    svg += '</svg>';
+    tc.innerHTML = svg;
+  }
+};
+
 // Data管理
-const Data = {
+App.Data = {
   exportBackup() {
     try {
       const json = Store.exportAllData();
@@ -982,7 +1119,7 @@ const Data = {
 };
 
 // Azure TTS UI functions
-const AzureTTSUI = {
+App.AzureTTSUI = {
   showSettings() {
     const config = AzureTTS.config;
     $('azureTTSEnabled').checked = config.enabled;
