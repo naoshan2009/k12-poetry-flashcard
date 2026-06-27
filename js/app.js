@@ -934,352 +934,243 @@ function clearSearch() {
   $('searchInput').focus();
 }
 
-function exportData() {
-  try {
-    const json = exportAllData();
-    const date = new Date().toISOString().slice(0, 10);
-    downloadFile(json, '古诗文记诵卡_备份_' + date + '.json', 'application/json');
-    UI.showToast('✅ 备份已导出');
-  } catch (e) {
-    UI.showToast('导出失败: ' + e.message);
-  }
-}
+const Stats = {
+  show() {
+    const stats = loadStats();
+    const weakPoems = getWeakPoems(App.allPoems, 10);
 
-function exportAnki() {
-  try {
-    const content = exportAnkiFormat(App.allPoems);
-    const date = new Date().toISOString().slice(0, 10);
-    downloadFile(content, '古诗文记诵卡_Anki_' + date + '.txt', 'text/plain');
-    UI.showToast('✅ Anki 格式已导出');
-  } catch (e) {
-    UI.showToast('导出失败: ' + e.message);
-  }
-}
+    const timeStr = this.formatTime(stats.totalTime);
+    setTxt('statsTotalTime', timeStr);
+    setTxt('statsSessions', stats.sessions);
+    setTxt('statsMastered', stats.mastered);
+    setTxt('statsStreak', (stats.streak || 0) + '天');
 
-function importData(file) {
-  if (!file || file.size > 2 * 1024 * 1024) {
-    UI.showToast('文件过大或无效');
-    return;
-  }
-  const reader = new FileReader();
-  reader.onerror = () => UI.showToast('文件读取失败');
-  reader.onload = e => {
-    try {
-      const keys = importAllData(e.target.result);
-      UI.showToast('✅ 已恢复: ' + keys.join('、'));
-      setTimeout(() => location.reload(), 800);
-    } catch (err) {
-      UI.showToast('恢复失败: ' + err.message);
-    }
-  };
-  reader.readAsText(file);
-}
+    const rate = calcMasteryPercent(App.allPoems, stats.mastered);
+    setTxt('statsMastery', rate + '%');
 
-function showStats() {
-  const stats = loadStats();
-  const weakPoems = getWeakPoems(App.allPoems, 10);
-  
-  const timeStr = formatTime(stats.totalTime);
-  setTxt('statsTotalTime', timeStr);
-  setTxt('statsSessions', stats.sessions);
-  setTxt('statsMastered', stats.mastered);
-  setTxt('statsStreak', (stats.streak || 0) + '天');
-
-  const rate = calcMasteryPercent(App.allPoems, stats.mastered);
-  setTxt('statsMastery', rate + '%');
-  
-  const weakList = $('weakPoemsList');
-  if (weakPoems.length === 0) {
-    weakList.innerHTML = '<div style="text-align:center;color:var(--ink-muted);padding:20px;font-size:12px">暂无薄弱诗文</div>';
-  } else {
-    weakList.innerHTML = weakPoems.map(function(item) {
-      return '<div class="weak-item">' +
-        '<div><span class="weak-item-title">' + PoemFormatter.escapeHtml(item.poem.t) + '</span> <span class="weak-item-author">' + PoemFormatter.escapeHtml(item.poem.a) + '</span></div>' +
-        '<span class="weak-item-count">掌握度: ' + item.repetitions + '/5</span>' +
-        '</div>';
-    }).join('');
-  }
-
-  renderHeatmap(stats);
-  const mf = $('masteryFill');
-  if (mf) mf.style.width = rate + '%';
-  renderTrendChart(stats, rate);
-  
-  $('statsModal').classList.add('show');
-}
-
-function formatTime(totalSeconds) {
-  const hours = Math.floor(totalSeconds / 3600);
-  const mins = Math.floor((totalSeconds % 3600) / 60);
-  const secs = totalSeconds % 60;
-  if (hours > 0) return hours + '时' + mins + '分';
-  if (mins > 0) return mins + '分' + secs + '秒';
-  return secs + '秒';
-}
-
-function renderHeatmap(stats) {
-  const heatmap = $('heatmapWrap');
-  if (!heatmap) return;
-  const studyDates = stats.studyDates || {};
-  const today = new Date();
-  let cells = '';
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    const count = studyDates[key] || 0;
-    const lvl = count === 0 ? '' : count <= 2 ? 'l1' : count <= 4 ? 'l2' : count <= 7 ? 'l3' : 'l4';
-    cells += '<div class="heatmap-cell ' + lvl + '" title="' + key + ': ' + count + '次"></div>';
-  }
-  heatmap.innerHTML = cells;
-}
-
-function renderTrendChart(stats, rate) {
-  const tc = $('trendChart');
-  if (!tc) return;
-  const dailyRates = stats.dailyRates || {};
-  const today = new Date();
-  const days = [];
-  
-  // Find the last known rate for interpolation
-  let lastKnownRate = 0;
-  
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    const storedRate = dailyRates[key];
-    
-    if (storedRate !== undefined) {
-      lastKnownRate = storedRate;
-      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: storedRate, hasData: true });
+    const weakList = $('weakPoemsList');
+    if (weakPoems.length === 0) {
+      weakList.innerHTML = '<div style="text-align:center;color:var(--ink-muted);padding:20px;font-size:12px">暂无薄弱诗文</div>';
     } else {
-      // Use last known rate for days without data (flat line)
-      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: lastKnownRate, hasData: false });
+      weakList.innerHTML = weakPoems.map(function(item) {
+        return '<div class="weak-item">' +
+          '<div><span class="weak-item-title">' + PoemFormatter.escapeHtml(item.poem.t) + '</span> <span class="weak-item-author">' + PoemFormatter.escapeHtml(item.poem.a) + '</span></div>' +
+          '<span class="weak-item-count">掌握度: ' + item.repetitions + '/5</span>' +
+          '</div>';
+      }).join('');
     }
-  }
-  
-  // If no daily rates stored, fall back to estimation
-  if (Object.keys(dailyRates).length === 0) {
+
+    this.renderHeatmap(stats);
+    const mf = $('masteryFill');
+    if (mf) mf.style.width = rate + '%';
+    this.renderTrendChart(stats, rate);
+
+    $('statsModal').classList.add('show');
+  },
+
+  hide() {
+    $('statsModal').classList.remove('show');
+  },
+
+  formatTime(totalSeconds) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    if (hours > 0) return hours + '时' + mins + '分';
+    if (mins > 0) return mins + '分' + secs + '秒';
+    return secs + '秒';
+  },
+
+  renderHeatmap(stats) {
+    const heatmap = $('heatmapWrap');
+    if (!heatmap) return;
     const studyDates = stats.studyDates || {};
-    let cumRate = 0;
-    const totalSessions = days.reduce((s, d) => s + (studyDates[d.label] || 0), 0);
-    const step = totalSessions > 0 ? rate / totalSessions : 0;
-    
-    for (let i = 0; i < days.length; i++) {
-      const d = days[i];
-      const key = new Date(today);
-      key.setDate(key.getDate() - (29 - i));
-      const dateKey = key.toISOString().slice(0, 10);
-      const count = studyDates[dateKey] || 0;
-      if (count > 0) cumRate = Math.min(cumRate + count * step, rate);
-      d.rate = Math.round(cumRate);
+    const today = new Date();
+    let cells = '';
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const count = studyDates[key] || 0;
+      const lvl = count === 0 ? '' : count <= 2 ? 'l1' : count <= 4 ? 'l2' : count <= 7 ? 'l3' : 'l4';
+      cells += '<div class="heatmap-cell ' + lvl + '" title="' + key + ': ' + count + '次"></div>';
     }
+    heatmap.innerHTML = cells;
+  },
+
+  renderTrendChart(stats, rate) {
+    const tc = $('trendChart');
+    if (!tc) return;
+    const dailyRates = stats.dailyRates || {};
+    const today = new Date();
+    const days = [];
+
+    let lastKnownRate = 0;
+
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const storedRate = dailyRates[key];
+
+      if (storedRate !== undefined) {
+        lastKnownRate = storedRate;
+        days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: storedRate, hasData: true });
+      } else {
+        days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), rate: lastKnownRate, hasData: false });
+      }
+    }
+
+    if (Object.keys(dailyRates).length === 0) {
+      const studyDates = stats.studyDates || {};
+      let cumRate = 0;
+      const totalSessions = days.reduce((s, d) => s + (studyDates[d.label] || 0), 0);
+      const step = totalSessions > 0 ? rate / totalSessions : 0;
+
+      for (let i = 0; i < days.length; i++) {
+        const d = days[i];
+        const key = new Date(today);
+        key.setDate(key.getDate() - (29 - i));
+        const dateKey = key.toISOString().slice(0, 10);
+        const count = studyDates[dateKey] || 0;
+        if (count > 0) cumRate = Math.min(cumRate + count * step, rate);
+        d.rate = Math.round(cumRate);
+      }
+    }
+
+    const w = 280, h = 70, pad = 20;
+    const points = days.map((d, i) => ({
+      x: pad + (i / 29) * (w - pad * 2),
+      y: h - pad - (d.rate / 100) * (h - pad * 2),
+      label: d.label, rate: d.rate, hasData: d.hasData
+    }));
+
+    let pathD = 'M' + points[0].x.toFixed(1) + ',' + points[0].y.toFixed(1);
+    for (let i = 1; i < points.length; i++) {
+      pathD += ' L' + points[i].x.toFixed(1) + ',' + points[i].y.toFixed(1);
+    }
+    const areaD = pathD + ' L' + points[points.length - 1].x.toFixed(1) + ',' + (h - pad) + ' L' + points[0].x.toFixed(1) + ',' + (h - pad) + ' Z';
+
+    let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '">';
+    svg += '<defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cinnabar)"/><stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0"/></linearGradient></defs>';
+    svg += '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+    svg += '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" class="trend-grid"/>';
+    svg += '<path d="' + areaD + '" class="trend-area"/>';
+    svg += '<path d="' + pathD + '" class="trend-line"/>';
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      if (p.hasData) svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" class="trend-dot"/>';
+    }
+    svg += '<text x="' + pad + '" y="' + (h - 4) + '" class="trend-label">' + points[0].label + '</text>';
+    svg += '<text x="' + (w - pad) + '" y="' + (h - 4) + '" class="trend-label" text-anchor="end">' + points[points.length - 1].label + '</text>';
+    svg += '<text x="' + pad + '" y="' + (pad - 4) + '" class="trend-label">100%</text>';
+    svg += '<text x="' + pad + '" y="' + (h / 2 + 4) + '" class="trend-label">50%</text>';
+    svg += '</svg>';
+    tc.innerHTML = svg;
   }
-
-  const w = 280, h = 70, pad = 20;
-  const points = days.map((d, i) => ({
-    x: pad + (i / 29) * (w - pad * 2),
-    y: h - pad - (d.rate / 100) * (h - pad * 2),
-    label: d.label, rate: d.rate, hasData: d.hasData
-  }));
-
-  let pathD = 'M' + points[0].x.toFixed(1) + ',' + points[0].y.toFixed(1);
-  for (let i = 1; i < points.length; i++) {
-    pathD += ' L' + points[i].x.toFixed(1) + ',' + points[i].y.toFixed(1);
-  }
-  const areaD = pathD + ' L' + points[points.length - 1].x.toFixed(1) + ',' + (h - pad) + ' L' + points[0].x.toFixed(1) + ',' + (h - pad) + ' Z';
-
-  let svg = '<svg viewBox="0 0 ' + w + ' ' + h + '">';
-  svg += '<defs><linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--cinnabar)"/><stop offset="100%" stop-color="var(--cinnabar)" stop-opacity="0"/></linearGradient></defs>';
-  svg += '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" class="trend-grid"/>';
-  svg += '<line x1="' + pad + '" y1="' + pad + '" x2="' + pad + '" y2="' + (h - pad) + '" class="trend-grid"/>';
-  svg += '<path d="' + areaD + '" class="trend-area"/>';
-  svg += '<path d="' + pathD + '" class="trend-line"/>';
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i];
-    if (p.hasData) svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" class="trend-dot"/>';
-  }
-  svg += '<text x="' + pad + '" y="' + (h - 4) + '" class="trend-label">' + points[0].label + '</text>';
-  svg += '<text x="' + (w - pad) + '" y="' + (h - 4) + '" class="trend-label" text-anchor="end">' + points[points.length - 1].label + '</text>';
-  svg += '<text x="' + pad + '" y="' + (pad - 4) + '" class="trend-label">100%</text>';
-  svg += '<text x="' + pad + '" y="' + (h / 2 + 4) + '" class="trend-label">50%</text>';
-  svg += '</svg>';
-  tc.innerHTML = svg;
-}
-
-function hideStats() {
-  $('statsModal').classList.remove('show');
-}
-
-// WebDAV同步功能
-function showWebDAVSettings() {
-  const modal = $('webdavModal');
-  if (!modal) {
-    console.error('webdavModal not found');
-    return;
-  }
-  const config = WebDAV.config;
-  $('webdavServer').value = config.server;
-  $('webdavUsername').value = config.username;
-  $('webdavPassword').value = config.password;
-  $('webdavFolder').value = config.folder;
-  $('webdavTestResult').textContent = '';
-  $('webdavAutoSync').checked = WebDAV.autoSync.enabled;
-  modal.classList.add('show');
-}
-
-function hideWebDAVSettings() {
-  $('webdavModal').classList.remove('show');
-}
-
-function saveWebDAVSettings() {
-  const config = {
-    server: $('webdavServer').value.trim(),
-    username: $('webdavUsername').value.trim(),
-    password: $('webdavPassword').value.trim(),
-    folder: $('webdavFolder').value.trim() || '/记诵卡/'
-  };
-
-  WebDAV.saveConfig(config);
-  UI.showToast('✅ 设置已保存');
-  updateWebDAVStatus();
-}
-
-function toggleAutoSync(enabled) {
-  WebDAV.autoSync.save(enabled);
-  UI.showToast(enabled ? '✅ 自动同步已开启' : '自动同步已关闭');
-}
+};
 
 // 暴露诊断函数到全局
 window.diagnoseWebDAV = () => WebDAV.diagnose();
 
-async function testWebDAVConnection() {
-  const resultEl = $('webdavTestResult');
-  resultEl.textContent = '测试连接中...';
-  resultEl.style.color = 'var(--ink-muted)';
-  
-  // 先保存配置
-  const config = {
-    server: $('webdavServer').value.trim(),
-    username: $('webdavUsername').value.trim(),
-    password: $('webdavPassword').value.trim(),
-    folder: $('webdavFolder').value.trim() || '/记诵卡/'
-  };
-  WebDAV.saveConfig(config);
+// Data管理
+const Data = {
+  exportBackup() {
+    try {
+      const json = exportAllData();
+      const date = new Date().toISOString().slice(0, 10);
+      downloadFile(json, '古诗文记诵卡_备份_' + date + '.json', 'application/json');
+      UI.showToast('✅ 备份已导出');
+    } catch (e) {
+      UI.showToast('导出失败: ' + e.message);
+    }
+  },
 
-  try {
-    const success = await WebDAV.testConnection();
-    if (success) {
-      resultEl.textContent = '✅ 连接成功';
+  exportAnki() {
+    try {
+      const content = exportAnkiFormat(App.allPoems);
+      const date = new Date().toISOString().slice(0, 10);
+      downloadFile(content, '古诗文记诵卡_Anki_' + date + '.txt', 'text/plain');
+      UI.showToast('✅ Anki 格式已导出');
+    } catch (e) {
+      UI.showToast('导出失败: ' + e.message);
+    }
+  },
+
+  importBackup(file) {
+    if (!file || file.size > 2 * 1024 * 1024) {
+      UI.showToast('文件过大或无效');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => UI.showToast('文件读取失败');
+    reader.onload = e => {
+      try {
+        const keys = importAllData(e.target.result);
+        UI.showToast('✅ 已恢复: ' + keys.join('、'));
+        setTimeout(() => location.reload(), 800);
+      } catch (err) {
+        UI.showToast('恢复失败: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+};
+
+// Azure TTS UI functions
+const AzureTTSUI = {
+  showSettings() {
+    const config = AzureTTS.config;
+    $('azureTTSEnabled').checked = config.enabled;
+    $('azureTTSApiKey').value = config.apiKey;
+    $('azureTTSRegion').value = config.region;
+    $('azureTTSVoice').value = config.voiceName;
+    $('azureTTSResult').textContent = '';
+    $('azureTTSModal').classList.add('show');
+  },
+
+  hideSettings() {
+    $('azureTTSModal').classList.remove('show');
+  },
+
+  saveSettings() {
+    const config = {
+      enabled: $('azureTTSEnabled').checked,
+      apiKey: $('azureTTSApiKey').value.trim(),
+      region: $('azureTTSRegion').value,
+      voiceName: $('azureTTSVoice').value
+    };
+    AzureTTS.saveConfig(config);
+    UI.showToast('✅ 设置已保存');
+  },
+
+  async testConnection() {
+    const resultEl = $('azureTTSResult');
+    resultEl.textContent = '测试连接中...';
+    resultEl.style.color = 'var(--ink-muted)';
+    const config = {
+      enabled: $('azureTTSEnabled').checked,
+      apiKey: $('azureTTSApiKey').value.trim(),
+      region: $('azureTTSRegion').value,
+      voiceName: $('azureTTSVoice').value
+    };
+    AzureTTS.saveConfig(config);
+    const result = await AzureTTS.testConnection();
+    if (result.success) {
+      resultEl.textContent = '✅ ' + result.message;
       resultEl.style.color = 'var(--jade)';
     } else {
-      resultEl.innerHTML = '❌ 连接失败<br><small>请检查：1.用户名(邮箱) 2.应用密码 3.网络连接</small>';
+      resultEl.textContent = '❌ ' + result.message;
       resultEl.style.color = 'var(--cinnabar)';
     }
-  } catch (e) {
-    resultEl.innerHTML = '❌ 连接异常<br><small>' + (e.message || '未知错误') + '</small>';
-    resultEl.style.color = 'var(--cinnabar)';
   }
-}
-
-async function webdavSyncUpload() {
-  if (!WebDAV.isConfigured()) {
-    UI.showToast('请先配置坚果云同步');
-    showWebDAVSettings();
-    return;
-  }
-  
-  UI.showToast('正在上传...');
-  const success = await WebDAV.syncUpload();
-  if (success) {
-    UI.showToast('✅ 上传成功');
-    updateWebDAVStatus();
-  } else {
-    UI.showToast('❌ 上传失败');
-  }
-}
-
-async function webdavSyncDownload() {
-  if (!WebDAV.isConfigured()) {
-    UI.showToast('请先配置坚果云同步');
-    showWebDAVSettings();
-    return;
-  }
-
-  UI.showToast('正在获取文件列表...');
-  const files = await WebDAV.listFiles();
-
-  if (files.length === 0) {
-    UI.showToast('云端没有备份文件');
-    return;
-  }
-
-  // 按文件名倒序排列（最新的在前）
-  files.sort((a, b) => b.name.localeCompare(a.name));
-
-  // 如果只有一个文件，直接下载
-  if (files.length === 1) {
-    await doWebDAVDownload(files[0].name);
-    return;
-  }
-
-  // 多个文件时弹出选择框
-  const listHtml = files.map((f, i) => {
-    const date = f.lastModified ? new Date(f.lastModified).toLocaleString('zh-CN') : '';
-    return `<div class="webdav-file-item" onclick="doWebDAVDownload('${f.name.replace(/'/g, "\\'")}')" style="padding:8px;border:1px solid var(--paper-dark);border-radius:4px;cursor:pointer;margin-bottom:4px;font-size:12px">
-      <div style="font-weight:500">${f.name}</div>
-      ${date ? `<div style="color:var(--ink-muted);font-size:10px">${date}</div>` : ''}
-    </div>`;
-  }).join('');
-
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay show';
-  overlay.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
-    <h3 style="margin-top:0;font-size:13px">📥 选择备份文件</h3>
-    <div style="max-height:300px;overflow-y:auto">${listHtml}</div>
-    <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">取消</button>
-  </div>`;
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
-  document.body.appendChild(overlay);
-}
-
-async function doWebDAVDownload(filename) {
-  // 关闭选择弹窗
-  const overlay = document.querySelector('.modal-overlay.show');
-  if (overlay) overlay.remove();
-
-  UI.showToast('正在下载: ' + filename);
-  const keys = await WebDAV.syncDownload(filename);
-  if (keys) {
-    UI.showToast('✅ 下载成功，正在刷新...');
-    setTimeout(() => location.reload(), 800);
-  } else {
-    UI.showToast('❌ 下载失败');
-  }
-}
-
-function updateWebDAVStatus() {
-  const lastSync = WebDAV.getLastSyncTime();
-  const infoEl = $('webdavLastSync');
-  
-  if (WebDAV.isConfigured()) {
-    if (lastSync) {
-      const date = new Date(lastSync);
-      infoEl.textContent = '已配置 | 上次同步: ' + date.toLocaleString('zh-CN');
-    } else {
-      infoEl.textContent = '已配置 | 尚未同步';
-    }
-  } else {
-    infoEl.textContent = '未配置';
-  }
-}
+};
 
 // 注册同步状态回调
 WebDAV.onSyncStatus((status) => {
   const infoEl = $('webdavLastSync');
   if (!infoEl) return;
-  
+
   switch (status) {
     case 'uploading':
       infoEl.textContent = '同步中...';
@@ -1297,58 +1188,7 @@ WebDAV.onSyncStatus((status) => {
   }
 });
 
-// Azure TTS设置
-function showAzureTTSSettings() {
-  const config = AzureTTS.config;
-  $('azureTTSEnabled').checked = config.enabled;
-  $('azureTTSApiKey').value = config.apiKey;
-  $('azureTTSRegion').value = config.region;
-  $('azureTTSVoice').value = config.voiceName;
-  $('azureTTSResult').textContent = '';
-  $('azureTTSModal').classList.add('show');
-}
-
-function hideAzureTTSSettings() {
-  $('azureTTSModal').classList.remove('show');
-}
-
-function saveAzureTTSSettings() {
-  const config = {
-    enabled: $('azureTTSEnabled').checked,
-    apiKey: $('azureTTSApiKey').value.trim(),
-    region: $('azureTTSRegion').value,
-    voiceName: $('azureTTSVoice').value
-  };
-  
-  AzureTTS.saveConfig(config);
-  UI.showToast('✅ 设置已保存');
-}
-
-async function testAzureTTSConnection() {
-  const resultEl = $('azureTTSResult');
-  resultEl.textContent = '测试连接中...';
-  resultEl.style.color = 'var(--ink-muted)';
-  
-  // 先保存配置
-  const config = {
-    enabled: $('azureTTSEnabled').checked,
-    apiKey: $('azureTTSApiKey').value.trim(),
-    region: $('azureTTSRegion').value,
-    voiceName: $('azureTTSVoice').value
-  };
-  AzureTTS.saveConfig(config);
-  
-  const result = await AzureTTS.testConnection();
-  if (result.success) {
-    resultEl.textContent = '✅ ' + result.message;
-    resultEl.style.color = 'var(--jade)';
-  } else {
-    resultEl.textContent = '❌ ' + result.message;
-    resultEl.style.color = 'var(--cinnabar)';
-  }
-}
-
 (async function init() {
   await App.init();
-  updateWebDAVStatus();
+  WebDAV.updateStatus();
 })();

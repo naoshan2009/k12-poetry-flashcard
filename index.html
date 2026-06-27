@@ -37,9 +37,9 @@
     <button class="icon-btn mode-btn" id="randomModeBtn" onclick="App.toggleRandomMode()" title="随机打乱" aria-label="随机打乱">🔀</button>
     <span class="bar-sep">|</span>
     <button class="icon-btn" onclick="UI.toggleSearch()" title="搜索 (Ctrl+F)" aria-label="搜索">🔍</button>
-    <button class="icon-btn" onclick="showStats()" title="学习统计" aria-label="学习统计">📊</button>
-    <button class="icon-btn" onclick="showWebDAVSettings()" title="坚果云同步" aria-label="坚果云同步">☁️</button>
-    <button class="icon-btn" onclick="showAzureTTSSettings()" title="Azure语音" aria-label="Azure语音">🎤</button>
+    <button class="icon-btn" onclick="Stats.show()" title="学习统计" aria-label="学习统计">📊</button>
+    <button class="icon-btn" onclick="WebDAV.showSettings()" title="坚果云同步" aria-label="坚果云同步">☁️</button>
+    <button class="icon-btn" onclick="AzureTTSUI.showSettings()" title="Azure语音" aria-label="Azure语音">🎤</button>
     <span class="bar-sep">|</span>
     <button class="icon-btn" id="homeBtn" onclick="App.goHome()" title="返回首页" aria-label="返回首页" style="display:none">🏠</button>
     <button class="icon-btn" id="themeToggle" onclick="UI.toggleTheme()" title="切换深色/浅色" aria-label="切换主题">🌙</button>
@@ -247,7 +247,7 @@
   </div>
 
   <!-- Stats modal -->
-  <div class="modal-overlay" id="statsModal" onclick="if(event.target===this)hideStats()">
+  <div class="modal-overlay" id="statsModal" onclick="if(event.target===this)Stats.hide()">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
       <h3 id="statsTitle">📊 学习统计</h3>
       <div class="stats-grid stats-grid-modal">
@@ -272,9 +272,9 @@
             <span id="webdavLastSync">未配置</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="util-btn" onclick="showWebDAVSettings()">⚙️ 设置</button>
-            <button class="util-btn" onclick="webdavSyncUpload()">📤 上传</button>
-            <button class="util-btn" onclick="webdavSyncDownload()">📥 下载</button>
+            <button class="util-btn" onclick="WebDAV.showSettings()">⚙️ 设置</button>
+            <button class="util-btn" onclick="WebDAV.syncUploadUI()">📤 上传</button>
+            <button class="util-btn" onclick="WebDAV.syncDownloadUI()">📥 下载</button>
           </div>
         </div>
       </div>
@@ -282,16 +282,16 @@
       <div style="border-top:1px solid var(--paper-dark);margin-top:12px;padding-top:12px">
         <h3 style="margin-top:0;font-size:13px">📦 数据管理</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button class="util-btn" onclick="exportData()">📤 导出备份</button>
-          <button class="util-btn" onclick="exportAnki()">📋 导出Anki</button>
+          <button class="util-btn" onclick="Data.exportBackup()">📤 导出备份</button>
+          <button class="util-btn" onclick="Data.exportAnki()">📋 导出Anki</button>
           <button class="util-btn" onclick="document.getElementById('backupInput2').click()">📥 导入备份</button>
           <button class="util-btn" onclick="document.getElementById('oldHtmlInput').click()">📂 导入旧版</button>
         </div>
-        <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])importData(this.files[0]);this.value=''">
+        <input type="file" class="csv-input" id="backupInput2" accept=".json" onchange="if(this.files[0])Data.importBackup(this.files[0]);this.value=''">
         <input type="file" class="csv-input" id="oldHtmlInput" accept=".html" onchange="if(this.files[0])App.importOldHTML(this.files[0]);this.value=''">
       </div>
       
-      <button class="modal-close" onclick="hideStats()">关闭</button>
+      <button class="modal-close" onclick="Stats.hide()">关闭</button>
     </div>
   </div>
 
@@ -317,7 +317,7 @@
 <div id="cardAnnouncer" aria-live="assertive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)"></div>
 
 <!-- WebDAV设置弹窗 -->
-<div class="modal-overlay" id="webdavModal" onclick="if(event.target===this)hideWebDAVSettings()">
+<div class="modal-overlay" id="webdavModal" onclick="if(event.target===this)WebDAV.hideSettings()">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="webdavTitle">
     <h3 id="webdavTitle">☁️ 坚果云同步设置</h3>
     <div style="font-size:11px;color:var(--ink-muted);margin-bottom:12px">
@@ -342,17 +342,17 @@
       <input type="text" id="webdavFolder" value="/记诵卡/" style="width:100%;padding:6px;border:1px solid var(--paper-dark);border-radius:4px;font-size:12px">
     </div>
     <div style="display:flex;gap:8px">
-      <button class="util-btn" onclick="testWebDAVConnection()" style="flex:1">🔗 测试连接</button>
-      <button class="util-btn" onclick="saveWebDAVSettings()" style="flex:1">💾 保存</button>
+      <button class="util-btn" onclick="WebDAV.testConnectionUI()" style="flex:1">🔗 测试连接</button>
+      <button class="util-btn" onclick="WebDAV.saveSettings()" style="flex:1">💾 保存</button>
     </div>
     <div id="webdavTestResult" style="margin-top:8px;font-size:11px;text-align:center"></div>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--paper-dark)">
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
-        <input type="checkbox" id="webdavAutoSync" onchange="toggleAutoSync(this.checked)">
+        <input type="checkbox" id="webdavAutoSync" onchange="WebDAV.toggleAutoSync(this.checked)">
         <span>开启自动同步（评分后自动上传）</span>
       </label>
     </div>
-    <button class="modal-close" onclick="hideWebDAVSettings()">关闭</button>
+    <button class="modal-close" onclick="WebDAV.hideSettings()">关闭</button>
   </div>
 </div>
 
@@ -399,11 +399,11 @@
       </select>
     </div>
     <div style="display:flex;gap:8px">
-      <button class="util-btn" onclick="testAzureTTSConnection()" style="flex:1">🔗 测试连接</button>
-      <button class="util-btn" onclick="saveAzureTTSSettings()" style="flex:1">💾 保存</button>
+      <button class="util-btn" onclick="AzureTTSUI.testConnection()" style="flex:1">🔗 测试连接</button>
+      <button class="util-btn" onclick="AzureTTSUI.saveSettings()" style="flex:1">💾 保存</button>
     </div>
     <div id="azureTTSResult" style="margin-top:8px;font-size:11px;text-align:center"></div>
-    <button class="modal-close" onclick="hideAzureTTSSettings()">关闭</button>
+    <button class="modal-close" onclick="AzureTTSUI.hideSettings()">关闭</button>
   </div>
 </div>
 

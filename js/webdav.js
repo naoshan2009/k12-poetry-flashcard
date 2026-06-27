@@ -408,6 +408,146 @@ const WebDAV = {
     } catch (e) {
       console.error('Sync on close failed:', e);
     }
+  },
+
+  // UI functions
+  showSettings() {
+    const modal = $('webdavModal');
+    if (!modal) return;
+    const config = this.config;
+    $('webdavServer').value = config.server;
+    $('webdavUsername').value = config.username;
+    $('webdavPassword').value = config.password;
+    $('webdavFolder').value = config.folder;
+    $('webdavTestResult').textContent = '';
+    $('webdavAutoSync').checked = this.autoSync.enabled;
+    modal.classList.add('show');
+  },
+
+  hideSettings() {
+    $('webdavModal').classList.remove('show');
+  },
+
+  saveSettings() {
+    const config = {
+      server: $('webdavServer').value.trim(),
+      username: $('webdavUsername').value.trim(),
+      password: $('webdavPassword').value.trim(),
+      folder: $('webdavFolder').value.trim() || '/记诵卡/'
+    };
+    this.saveConfig(config);
+    UI.showToast('✅ 设置已保存');
+    this.updateStatus();
+  },
+
+  toggleAutoSync(enabled) {
+    this.autoSync.save(enabled);
+    UI.showToast(enabled ? '✅ 自动同步已开启' : '自动同步已关闭');
+  },
+
+  async testConnectionUI() {
+    const resultEl = $('webdavTestResult');
+    resultEl.textContent = '测试连接中...';
+    resultEl.style.color = 'var(--ink-muted)';
+    const config = {
+      server: $('webdavServer').value.trim(),
+      username: $('webdavUsername').value.trim(),
+      password: $('webdavPassword').value.trim(),
+      folder: $('webdavFolder').value.trim() || '/记诵卡/'
+    };
+    this.saveConfig(config);
+    try {
+      const success = await this.testConnection();
+      if (success) {
+        resultEl.textContent = '✅ 连接成功';
+        resultEl.style.color = 'var(--jade)';
+      } else {
+        resultEl.innerHTML = '❌ 连接失败<br><small>请检查：1.用户名(邮箱) 2.应用密码 3.网络连接</small>';
+        resultEl.style.color = 'var(--cinnabar)';
+      }
+    } catch (e) {
+      resultEl.innerHTML = '❌ 连接异常<br><small>' + (e.message || '未知错误') + '</small>';
+      resultEl.style.color = 'var(--cinnabar)';
+    }
+  },
+
+  async syncUploadUI() {
+    if (!this.isConfigured()) {
+      UI.showToast('请先配置坚果云同步');
+      this.showSettings();
+      return;
+    }
+    UI.showToast('正在上传...');
+    const success = await this.syncUpload();
+    if (success) {
+      UI.showToast('✅ 上传成功');
+      this.updateStatus();
+    } else {
+      UI.showToast('❌ 上传失败');
+    }
+  },
+
+  async syncDownloadUI() {
+    if (!this.isConfigured()) {
+      UI.showToast('请先配置坚果云同步');
+      this.showSettings();
+      return;
+    }
+    UI.showToast('正在获取文件列表...');
+    const files = await this.listFiles();
+    if (files.length === 0) {
+      UI.showToast('云端没有备份文件');
+      return;
+    }
+    files.sort((a, b) => b.name.localeCompare(a.name));
+    if (files.length === 1) {
+      await this._doDownload(files[0].name);
+      return;
+    }
+    const listHtml = files.map((f) => {
+      const date = f.lastModified ? new Date(f.lastModified).toLocaleString('zh-CN') : '';
+      return `<div class="webdav-file-item" onclick="WebDAV._doDownload('${f.name.replace(/'/g, "\\'")}')" style="padding:8px;border:1px solid var(--paper-dark);border-radius:4px;cursor:pointer;margin-bottom:4px;font-size:12px">
+        <div style="font-weight:500">${f.name}</div>
+        ${date ? `<div style="color:var(--ink-muted);font-size:10px">${date}</div>` : ''}
+      </div>`;
+    }).join('');
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay show';
+    overlay.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+      <h3 style="margin-top:0;font-size:13px">📥 选择备份文件</h3>
+      <div style="max-height:300px;overflow-y:auto">${listHtml}</div>
+      <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">取消</button>
+    </div>`;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  },
+
+  async _doDownload(filename) {
+    const overlay = document.querySelector('.modal-overlay.show');
+    if (overlay) overlay.remove();
+    UI.showToast('正在下载: ' + filename);
+    const keys = await this.syncDownload(filename);
+    if (keys) {
+      UI.showToast('✅ 下载成功，正在刷新...');
+      setTimeout(() => location.reload(), 800);
+    } else {
+      UI.showToast('❌ 下载失败');
+    }
+  },
+
+  updateStatus() {
+    const lastSync = this.getLastSyncTime();
+    const infoEl = $('webdavLastSync');
+    if (this.isConfigured()) {
+      if (lastSync) {
+        const date = new Date(lastSync);
+        infoEl.textContent = '已配置 | 上次同步: ' + date.toLocaleString('zh-CN');
+      } else {
+        infoEl.textContent = '已配置 | 尚未同步';
+      }
+    } else {
+      infoEl.textContent = '未配置';
+    }
   }
 };
 
