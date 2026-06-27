@@ -486,13 +486,6 @@ const App = {
     UI.updateFavBtn(p, isFavorite(p));
   },
 
-  toggleAnnotation(e) {
-    const area = e.target.closest('.annotation-area');
-    if (!area) return;
-    const content = area.querySelector('.annotation-content');
-    if (content) content.classList.toggle('show');
-  },
-
   searchQuery: '',
 
   showWelcomeInsights() {

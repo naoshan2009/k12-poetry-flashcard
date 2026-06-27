@@ -165,16 +165,6 @@ const WebDAV = {
     return this._url(filename);
   },
 
-  // 获取根目录下的上传URL（坚果云会自动处理路径）
-  _rootUploadUrl(filename) {
-    // 坚果云的 WebDAV 根目录就是用户根，直接用服务器地址+文件名
-    const target = this.config.server + filename;
-    if (this.useProxy) {
-      return '/webdav-proxy/' + target;
-    }
-    return target;
-  },
-
   // 上传文件
   async upload(filename, content) {
     try {

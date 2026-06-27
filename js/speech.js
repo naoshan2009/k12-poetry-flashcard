@@ -10,11 +10,13 @@ const Speech = {
   _isRecognizing: false,
   _reciteCallback: null,
 
+  _cachedVoice: null,
+
   init() {
     this.btn = $('speakBtn');
     if (window.speechSynthesis) {
       window.speechSynthesis.getVoices();
-      window.speechSynthesis.onvoiceschanged = () => {};
+      window.speechSynthesis.onvoiceschanged = () => { this._cachedVoice = null; };
     }
   },
 
@@ -51,8 +53,8 @@ const Speech = {
     for (let i = 0, len = reps.length; i < len; i++) {
       t = t.replace(reps[i][0], reps[i][1]);
     }
-    // 添加更自然的停顿：在"之"、"乎"、"者"、"也"后加微停顿
-    t = t.replace(/(之|乎|者|也|矣|兮|哉)/g, '$1, ');
+    // 添加更自然的停顿：在"之"、"乎"、"者"、"也"后加微停顿（跳过已有逗号的情况）
+    t = t.replace(/(之|乎|者|也|矣|兮|哉)(?![，,])/g, '$1, ');
     // 去除连续逗号
     t = t.replace(/, , /g, ', ');
     t = t.replace(/, \./g, '.');
@@ -83,22 +85,18 @@ const Speech = {
 
   // 获取最佳中文语音
   getBestChineseVoice() {
+    if (this._cachedVoice) return this._cachedVoice;
     const voices = window.speechSynthesis.getVoices();
-    // 优先选择本地高质量语音（更自然）
     const preferred = [
-      'Microsoft Xiaoxiao',  // 微软晓晓（自然）
-      'Microsoft Yaoyao',    // 微软悠悠（自然）
-      'Google 普通话',       // Google中文
-      'Ting-Ting',           // Ting-Ting
-      'Microsoft Kangkang',  // 微软康康
-      'Microsoft Huihui'     // 微软慧慧
+      'Microsoft Xiaoxiao', 'Microsoft Yaoyao', 'Google 普通话',
+      'Ting-Ting', 'Microsoft Kangkang', 'Microsoft Huihui'
     ];
     for (const name of preferred) {
       const voice = voices.find(v => v.name.includes(name));
-      if (voice) return voice;
+      if (voice) { this._cachedVoice = voice; return voice; }
     }
-    // 回退到任何中文语音
-    return voices.find(v => v.lang.startsWith('zh')) || null;
+    this._cachedVoice = voices.find(v => v.lang.startsWith('zh')) || null;
+    return this._cachedVoice;
   },
 
   speak(text, genre) {
