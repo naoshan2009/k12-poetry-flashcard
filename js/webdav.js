@@ -65,15 +65,14 @@ const WebDAV = {
   },
 
   // 初始化
-  init() {
+  async init() {
     const saved = localStorage.getItem('k12_webdav_config');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // 合并配置，但 folder 字段如果为空字符串则保留空
         this.config.server = parsed.server || this.config.server;
         this.config.username = parsed.username || this.config.username;
-        this.config.password = parsed.password || this.config.password;
+        this.config.password = await Crypto.loadDecrypted('k12_webdav_pwd') || parsed.password || this.config.password;
         if ('folder' in parsed) {
           this.config.folder = parsed.folder;
         }
@@ -82,9 +81,14 @@ const WebDAV = {
   },
 
   // 保存配置
-  saveConfig(config) {
+  async saveConfig(config) {
     this.config = { ...this.config, ...config };
-    localStorage.setItem('k12_webdav_config', JSON.stringify(this.config));
+    if (config.password !== undefined) {
+      await Crypto.saveEncrypted('k12_webdav_pwd', config.password);
+    }
+    const toStore = { ...this.config };
+    delete toStore.password;
+    localStorage.setItem('k12_webdav_config', JSON.stringify(toStore));
   },
 
   // 检查是否已配置
@@ -428,14 +432,14 @@ const WebDAV = {
     $('webdavModal').classList.remove('show');
   },
 
-  saveSettings() {
+  async saveSettings() {
     const config = {
       server: $('webdavServer').value.trim(),
       username: $('webdavUsername').value.trim(),
       password: $('webdavPassword').value.trim(),
       folder: $('webdavFolder').value.trim() || '/记诵卡/'
     };
-    this.saveConfig(config);
+    await this.saveConfig(config);
     UI.showToast('✅ 设置已保存');
     this.updateStatus();
   },
@@ -455,7 +459,7 @@ const WebDAV = {
       password: $('webdavPassword').value.trim(),
       folder: $('webdavFolder').value.trim() || '/记诵卡/'
     };
-    this.saveConfig(config);
+    await this.saveConfig(config);
     try {
       const success = await this.testConnection();
       if (success) {
@@ -551,10 +555,8 @@ const WebDAV = {
   }
 };
 
-// 初始化
-WebDAV.init();
-WebDAV.autoSync.load();
-WebDAV.autoSync.start();
+// 初始化（由 app.js 调用）
+// WebDAV.init() 现在是 async，需要 await
 
 // 页面关闭时可靠同步
 window.addEventListener('beforeunload', () => {

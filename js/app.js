@@ -1134,14 +1134,14 @@ App.AzureTTSUI = {
     $('azureTTSModal').classList.remove('show');
   },
 
-  saveSettings() {
+  async saveSettings() {
     const config = {
       enabled: $('azureTTSEnabled').checked,
       apiKey: $('azureTTSApiKey').value.trim(),
       region: $('azureTTSRegion').value,
       voiceName: $('azureTTSVoice').value
     };
-    AzureTTS.saveConfig(config);
+    await AzureTTS.saveConfig(config);
     UI.showToast('✅ 设置已保存');
   },
 
@@ -1155,7 +1155,7 @@ App.AzureTTSUI = {
       region: $('azureTTSRegion').value,
       voiceName: $('azureTTSVoice').value
     };
-    AzureTTS.saveConfig(config);
+    await AzureTTS.saveConfig(config);
     const result = await AzureTTS.testConnection();
     if (result.success) {
       resultEl.textContent = '✅ ' + result.message;
@@ -1190,6 +1190,10 @@ WebDAV.onSyncStatus((status) => {
 });
 
 (async function init() {
+  await WebDAV.init();
+  WebDAV.autoSync.load();
+  WebDAV.autoSync.start();
+  await AzureTTS.init();
   await App.init();
   WebDAV.updateStatus();
 })();

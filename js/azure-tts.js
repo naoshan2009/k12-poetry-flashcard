@@ -24,19 +24,26 @@ const AzureTTS = {
   ],
 
   // 初始化
-  init() {
+  async init() {
     const saved = localStorage.getItem('k12_azure_tts');
     if (saved) {
       try {
-        this.config = { ...this.config, ...JSON.parse(saved) };
+        const parsed = JSON.parse(saved);
+        this.config = { ...this.config, ...parsed };
+        this.config.apiKey = await Crypto.loadDecrypted('k12_azure_apikey') || this.config.apiKey;
       } catch (e) {}
     }
   },
 
   // 保存配置
-  saveConfig(config) {
+  async saveConfig(config) {
     this.config = { ...this.config, ...config };
-    localStorage.setItem('k12_azure_tts', JSON.stringify(this.config));
+    if (config.apiKey !== undefined) {
+      await Crypto.saveEncrypted('k12_azure_apikey', config.apiKey);
+    }
+    const toStore = { ...this.config };
+    delete toStore.apiKey;
+    localStorage.setItem('k12_azure_tts', JSON.stringify(toStore));
   },
 
   // 检查是否已配置
@@ -203,5 +210,5 @@ const AzureTTS = {
   }
 };
 
-// 初始化
-AzureTTS.init();
+// 初始化（由 app.js 调用）
+// AzureTTS.init() 现在是 async，需要 await
