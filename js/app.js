@@ -546,9 +546,17 @@ const App = {
     this.stats = { again: 0, hard: 0, good: 0, easy: 0 };
     this.isFlipped = false;
 
+    const welcome = $('welcome');
+    if (welcome) welcome.style.display = 'none';
+    const aout = $('annotationOuter'); if (aout) aout.style.display = 'none';
+
     UI.hideComplete();
     UI.showElement('cardArea');
     UI.showElement('btnArea');
+
+    const hb = $('homeBtn'); if (hb) hb.style.display = '';
+    const fs = $('filterSummary'); if (fs) fs.classList.add('on');
+
     UI.updateProgress(this.currentIndex, this.poems.length, this.stats);
     this.showCard();
     Store.saveProgress(this.poems, this.currentIndex, this.stats);
