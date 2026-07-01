@@ -26,7 +26,7 @@
 
 ```bash
 # 克隆项目
-git clone https://gitee.com/naoshan/k12-poetry-flashcard.git
+git clone https://github.com/naoshan2009/k12-poetry-flashcard.git
 cd k12-poetry-flashcard
 
 # 启动本地服务器
@@ -161,7 +161,7 @@ node _srv2.js
 ├── index.html              # 主页面
 ├── manifest.json           # PWA 清单
 ├── service-worker.js       # Service Worker（离线缓存）
-├── poems.json              # 诗文数据（209篇）
+├── poems.json              # 诗文数据（228篇）
 ├── package.json            # 项目配置
 ├── css/
 │   ├── fonts.css           # Noto Serif SC 字体子集（WOFF2 内联）
@@ -170,6 +170,7 @@ node _srv2.js
 │   └── NotoSerifSC-Regular.woff2  # 字体文件
 ├── js/
 │   ├── constants.js        # 常量与工具函数
+│   ├── crypto.js           # 敏感数据加密（AES-GCM）
 │   ├── storage.js          # 本地存储模块
 │   ├── srs.js              # SM-2 间隔重复算法
 │   ├── poems.js            # 诗文排版格式化
@@ -179,7 +180,6 @@ node _srv2.js
 │   ├── azure-tts.js        # Azure TTS 集成
 │   └── app.js              # 主应用逻辑
 ├── docs/
-│   ├── README.md           # 本文件
 │   ├── 开发总结.md          # 开发经验记录
 │   └── annotation.md       # 审音与朗读标注
 └── data/
@@ -233,9 +233,9 @@ npm run version
 
 本项目为纯静态文件，可直接部署到任意静态托管服务：
 
+- **Cloudflare Pages**：连接 GitHub 仓库，自动部署（推荐）
 - **GitHub Pages**：推送到 `gh-pages` 分支
-- **Gitee Pages**：推送到 `master` 分支
-- **Netlify/Vercel**：直接连接仓库部署
+- **Vercel/Netlify**：直接连接仓库部署
 - **自建服务器**：将文件放到 Web 服务器根目录
 
 ## 常见问题
